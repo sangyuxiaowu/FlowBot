@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="FlowBot.App.SettingsPage"
+             Title="设置"
+             BackgroundColor="{AppThemeBinding Light={StaticResource PageBackground}, Dark={StaticResource PageBackgroundDark}}">
+
+    <ContentPage.Resources>
+        <Style x:Key="RemoteSectionStyle" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource CardBackgroundDark}}" />
+            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 22" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+    </ContentPage.Resources>
+
+    <ScrollView>
+        <VerticalStackLayout Padding="20,18,20,28" Spacing="16">
+            <Border Style="{StaticResource RemoteSectionStyle}">
+                <VerticalStackLayout Spacing="14">
+                    <Grid ColumnDefinitions="4,*" ColumnSpacing="10">
+                        <BoxView WidthRequest="4"
+                                 HeightRequest="22"
+                                 CornerRadius="2"
+                                 Color="{StaticResource Primary}"
+                                 VerticalOptions="Center" />
+                        <Label Grid.Column="1"
+                               Text="电脑端编辑流程"
+                               FontSize="18"
+                               FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                               VerticalTextAlignment="Center" />
+                    </Grid>
+
+                    <Label Text="开启后，同一局域网内的电脑可以通过浏览器访问手机上的 FlowBot 编辑页。新增、保存、截图上传和 OCR 测试都会写回手机端"
+                           FontSize="13"
+                           LineBreakMode="WordWrap"
+                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label x:Name="_stateLabel"
+                                   Text="未开启"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                            <Label x:Name="_hintLabel"
+                                   Text="点击右侧开关启动远程编辑"
+                                   FontSize="12"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                        </VerticalStackLayout>
+                        <Switch x:Name="_serverSwitch"
+                                Grid.Column="1"
+                                Toggled="OnServerSwitchToggled"
+                                VerticalOptions="Center" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource RemoteSectionStyle}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="访问地址"
+                           FontSize="18"
+                           FontAttributes="Bold"
+                           TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                    <Label x:Name="_urlLabel"
+                           Text="服务开启后显示"
+                           FontSize="14"
+                           LineBreakMode="WordWrap"
+                           TextColor="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Button Text="复制地址"
+                                HeightRequest="44"
+                                CornerRadius="14"
+                                FontAttributes="Bold"
+                                BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource CardBackgroundDark}}"
+                                TextColor="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource TextPrimaryDarkTheme}}"
+                                BorderColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource CardStrokeDark}}"
+                                BorderWidth="1"
+                                Clicked="OnCopyUrlClicked" />
+                        <Button Grid.Column="1"
+                                Text="刷新地址"
+                                HeightRequest="44"
+                                CornerRadius="14"
+                                FontAttributes="Bold"
+                                BackgroundColor="{StaticResource Primary}"
+                                TextColor="{StaticResource White}"
+                                Clicked="OnRefreshClicked" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource RemoteSectionStyle}">
+                <VerticalStackLayout Spacing="14">
+                    <Grid ColumnDefinitions="4,*" ColumnSpacing="10">
+                        <BoxView WidthRequest="4"
+                                 HeightRequest="22"
+                                 CornerRadius="2"
+                                 Color="{StaticResource Primary}"
+                                 VerticalOptions="Center" />
+                        <Label Grid.Column="1"
+                               Text="执行日志截图"
+                               FontSize="18"
+                               FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                               VerticalTextAlignment="Center" />
+                    </Grid>
+
+                    <Label Text="开启后，文字识别步骤会把识别区域裁成小图随日志保存，方便调试"
+                           FontSize="13"
+                           LineBreakMode="WordWrap"
+                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label x:Name="_logStateLabel"
+                                   Text="未保存识别小图"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                            <Label x:Name="_logHintLabel"
+                                   Text="默认只保存文字日志，不附带截图"
+                                   FontSize="12"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                        </VerticalStackLayout>
+                        <Switch x:Name="_saveRecognitionSnapshotsSwitch"
+                                Grid.Column="1"
+                                Toggled="OnSaveRecognitionSnapshotsToggled"
+                                VerticalOptions="Center" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>

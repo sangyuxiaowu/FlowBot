@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<style name="FlowBot.SplashTheme" parent="Maui.SplashTheme">
+		<item name="bottomNavigationStyle">@style/FlowBot.BottomNavigationView</item>
+		<item name="bottomNavigationViewStyle">@style/FlowBot.BottomNavigationView</item>
+		<item name="android:statusBarColor">@color/colorPrimary</item>
+		<item name="android:navigationBarColor">@color/colorPrimaryDark</item>
+		<item name="android:windowLightStatusBar">false</item>
+		<item name="android:windowLightNavigationBar">false</item>
+	</style>
+</resources>

@@ -1,0 +1,706 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="FlowBot.App.FlowEditorPage"
+             Title="流程编辑"
+             BackgroundColor="{AppThemeBinding Light={StaticResource PageBackground}, Dark={StaticResource PageBackgroundDark}}">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="菜单" Clicked="OnFlowMenuClicked">
+            <ToolbarItem.IconImageSource>
+                <FontImageSource Glyph="&#xe61b;"
+                                 FontFamily="IconFont"
+                                 Color="{StaticResource White}"
+                                 Size="24" />
+            </ToolbarItem.IconImageSource>
+        </ToolbarItem>
+    </ContentPage.ToolbarItems>
+
+    <ContentPage.Resources>
+        <Style x:Key="EditorSectionStyle" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource CardBackgroundDark}}" />
+            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 22" />
+            <Setter Property="Padding" Value="16" />
+        </Style>
+
+        <Style x:Key="EditorFieldLabelStyle" TargetType="Label">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+        </Style>
+
+        <Style x:Key="EditorInputStyle" TargetType="Entry">
+            <Setter Property="HeightRequest" Value="44" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource PageBackgroundDark}}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+            <Setter Property="PlaceholderColor" Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+        </Style>
+
+        <Style x:Key="EditorPickerStyle" TargetType="Picker">
+            <Setter Property="HeightRequest" Value="44" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource PageBackgroundDark}}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+            <Setter Property="TitleColor" Value="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+        </Style>
+
+        <Style x:Key="EditorPrimaryButtonStyle" TargetType="Button">
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="HeightRequest" Value="44" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+            <Setter Property="TextColor" Value="{StaticResource White}" />
+            <Setter Property="BorderColor" Value="{StaticResource Primary}" />
+            <Setter Property="BorderWidth" Value="1" />
+        </Style>
+
+        <Style x:Key="EditorSecondaryButtonStyle" TargetType="Button">
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="HeightRequest" Value="44" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource CardBackgroundDark}}" />
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource TextPrimaryDarkTheme}}" />
+            <Setter Property="BorderColor" Value="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource CardStrokeDark}}" />
+            <Setter Property="BorderWidth" Value="1" />
+        </Style>
+
+        <Style x:Key="EditorDangerButtonStyle" TargetType="Button">
+            <Setter Property="FontAttributes" Value="Bold" />
+            <Setter Property="HeightRequest" Value="44" />
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Padding" Value="12,10" />
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource DangerSoft}, Dark={StaticResource DangerSoftDark}}" />
+            <Setter Property="TextColor" Value="{StaticResource Danger}" />
+            <Setter Property="BorderColor" Value="{StaticResource DangerSoft}" />
+            <Setter Property="BorderWidth" Value="1" />
+        </Style>
+    </ContentPage.Resources>
+
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="20,18,20,28" Spacing="16">
+            <Border Style="{StaticResource EditorSectionStyle}">
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="4,*" ColumnSpacing="10">
+                        <BoxView WidthRequest="4"
+                                 HeightRequest="22"
+                                 CornerRadius="2"
+                                 Color="{StaticResource Primary}"
+                                 VerticalOptions="Center" />
+                        <Label Grid.Column="1"
+                               Text="流程概览"
+                               FontSize="18"
+                               FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                               VerticalTextAlignment="Center" />
+                    </Grid>
+
+                    <Label x:Name="_flowNameLabel"
+                           FontAttributes="Bold"
+                           FontSize="24"
+                           TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                           LineBreakMode="TailTruncation" />
+                    <Label x:Name="_flowMetaLabel"
+                           FontSize="13"
+                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                        <Label Text="流程描述" Style="{StaticResource EditorFieldLabelStyle}" />
+                        <Editor x:Name="_flowDescriptionEditor"
+                            Placeholder="例如：用于每日签到，命中目标文字后点击并提醒。"
+                            AutoSize="TextChanges"
+                            MinimumHeightRequest="72"
+                            TextChanged="OnFlowDescriptionChanged"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource PageBackgroundDark}}"
+                            TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                            PlaceholderColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                    <Label Text="测试截图" Style="{StaticResource EditorFieldLabelStyle}" />
+                    <Border Padding="12,10"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource PageBackgroundDark}}"
+                            Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 14">
+                        <VerticalStackLayout Spacing="10">
+                            <Label x:Name="_screenshotImageLabel"
+                                   FontSize="13"
+                                   LineBreakMode="TailTruncation"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <Button Text="选择截图"
+                                        Style="{StaticResource EditorSecondaryButtonStyle}"
+                                        Clicked="OnSelectScreenshotClicked" />
+                                <Button Grid.Column="1"
+                                        Text="移除截图"
+                                        Style="{StaticResource EditorDangerButtonStyle}"
+                                        Clicked="OnRemoveScreenshotClicked" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                    <Border Padding="12,10"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryLightDark}}"
+                            Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 14">
+                        <Label x:Name="_statusLabel"
+                               FontSize="13"
+                               LineBreakMode="WordWrap"
+                               TextColor="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                    </Border>
+
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource EditorSectionStyle}">
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="4,*" ColumnSpacing="10">
+                        <BoxView WidthRequest="4"
+                                 HeightRequest="22"
+                                 CornerRadius="2"
+                                 Color="{StaticResource Primary}"
+                                 VerticalOptions="Center" />
+                        <Label Grid.Column="1"
+                               Text="当前步骤"
+                               FontSize="18"
+                               FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                               VerticalTextAlignment="Center" />
+                    </Grid>
+
+                    <Label Text="步骤类型" Style="{StaticResource EditorFieldLabelStyle}" />
+                    <Picker x:Name="_stepKindPicker"
+                            Title="选择步骤类型"
+                            Style="{StaticResource EditorPickerStyle}"
+                            SelectedIndexChanged="OnStepKindChanged" />
+
+                    <Label Text="步骤名称" Style="{StaticResource EditorFieldLabelStyle}" />
+                    <Entry x:Name="_stepNameEntry"
+                           Placeholder="例如：点击签到按钮"
+                           Style="{StaticResource EditorInputStyle}" />
+
+                    <VerticalStackLayout x:Name="_regionEditor" Spacing="8">
+                        <Label Text="区域（屏幕坐标）" Style="{StaticResource EditorFieldLabelStyle}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Entry x:Name="_leftEntry" Placeholder="左 Left" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                            <Entry x:Name="_topEntry" Grid.Column="1" Placeholder="上 Top" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Entry x:Name="_widthEntry" Placeholder="宽 Width" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                            <Entry x:Name="_heightEntry" Grid.Column="1" Placeholder="高 Height" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                        </Grid>
+                        <Label Text="识别方式" Style="{StaticResource EditorFieldLabelStyle}" />
+                        <Picker x:Name="_textRecognitionModePicker"
+                            Title="选择识别方式"
+                            Style="{StaticResource EditorPickerStyle}" />
+                        <VerticalStackLayout x:Name="_textMatchEditor" Spacing="8">
+                            <Label Text="文本匹配模式" Style="{StaticResource EditorFieldLabelStyle}" />
+                            <Picker x:Name="_matchModePicker"
+                                    Title="选择匹配模式"
+                                    Style="{StaticResource EditorPickerStyle}" />
+                            <Entry x:Name="_expectedTextEntry"
+                                   Placeholder="期望文本，例如：跳过"
+                                   Style="{StaticResource EditorInputStyle}" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout x:Name="_findTapSearchEditor" Spacing="8">
+                            <Label Text="查找条件" Style="{StaticResource EditorFieldLabelStyle}" />
+                            <Label Text="无障碍方式至少填写类名或文本/描述其一；OCR 方式要求填写文本/描述。区域四个值全为 0 表示不限制。"
+                                   FontSize="12"
+                                   LineBreakMode="WordWrap"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <Entry x:Name="_findClassNameEntry" Placeholder="类名，例如 android.widget.Button" Style="{StaticResource EditorInputStyle}" />
+                                <Entry x:Name="_findTextEntry" Grid.Column="1" Placeholder="文本/描述，例如 跳过" Style="{StaticResource EditorInputStyle}" />
+                            </Grid>
+                            <Entry x:Name="_findTimeoutEntry"
+                                   Placeholder="查找超时(ms)"
+                                   Keyboard="Numeric"
+                                   Text="3000"
+                                   Style="{StaticResource EditorInputStyle}" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout x:Name="_ocrSwitchEditor" Spacing="8" IsVisible="False">
+                                <Label Text="OCR 多分支设置" Style="{StaticResource EditorFieldLabelStyle}" />
+                                <Label Text="可在这里维护重叠阈值、DET 模式、当前分支名称、匹配规则和分支区域。分支步骤列表仍通过下方分支编辑器维护。"
+                                FontSize="12"
+                                LineBreakMode="WordWrap"
+                                TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                            <Entry x:Name="_overlapThresholdEntry"
+                                Placeholder="重叠阈值百分比，例如 70"
+                                Keyboard="Numeric"
+                                Text="70"
+                                Style="{StaticResource EditorInputStyle}" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                    <Label Text="启用 DET 模式（适合多行或大区域文本）"
+                                    FontSize="14"
+                                    TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                                    VerticalOptions="Center" />
+                                    <Switch x:Name="_useOcrDetectionSwitch"
+                                     Grid.Column="1"
+                                         IsToggled="True" />
+                            </Grid>
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                <Button Text="新增 OCR 分支"
+                                        Style="{StaticResource EditorSecondaryButtonStyle}"
+                                        Clicked="OnAddOcrBranchCaseClicked" />
+                                <Button Grid.Column="1"
+                                        Text="删除当前分支"
+                                        Style="{StaticResource EditorDangerButtonStyle}"
+                                        Clicked="OnDeleteOcrBranchCaseClicked" />
+                            </Grid>
+                            <VerticalStackLayout x:Name="_ocrCaseEditor" Spacing="8" IsVisible="False">
+                                <Label Text="当前 OCR 分支" Style="{StaticResource EditorFieldLabelStyle}" />
+                                <Entry x:Name="_ocrCaseNameEntry"
+                                       Placeholder="分支名称，例如：金币双倍"
+                                       Style="{StaticResource EditorInputStyle}"
+                                       TextChanged="OnOcrBranchCaseDefinitionChanged" />
+                                <Picker x:Name="_ocrCaseMatchModePicker"
+                                        Title="选择匹配模式"
+                                        Style="{StaticResource EditorPickerStyle}"
+                                        SelectedIndexChanged="OnOcrBranchCaseDefinitionChanged" />
+                                <Entry x:Name="_ocrCaseExpectedTextEntry"
+                                       Placeholder="分支期望文本，例如：2倍"
+                                       Style="{StaticResource EditorInputStyle}"
+                                       TextChanged="OnOcrBranchCaseDefinitionChanged" />
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                    <Entry x:Name="_ocrCaseLeftEntry" Placeholder="分支 Left" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" TextChanged="OnOcrBranchCaseDefinitionChanged" />
+                                    <Entry x:Name="_ocrCaseTopEntry" Grid.Column="1" Placeholder="分支 Top" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" TextChanged="OnOcrBranchCaseDefinitionChanged" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                                    <Entry x:Name="_ocrCaseWidthEntry" Placeholder="分支 Width" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" TextChanged="OnOcrBranchCaseDefinitionChanged" />
+                                    <Entry x:Name="_ocrCaseHeightEntry" Grid.Column="1" Placeholder="分支 Height" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" TextChanged="OnOcrBranchCaseDefinitionChanged" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                        <Button Text="高亮识别区域"
+                                Style="{StaticResource EditorSecondaryButtonStyle}"
+                                Clicked="OnPreviewRegionClicked" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout x:Name="_loopSettingsEditor" Spacing="8">
+                        <Label Text="循环设置" Style="{StaticResource EditorFieldLabelStyle}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Entry x:Name="_maxAttemptsEntry"
+                                   Placeholder="最大次数"
+                                   Text="5"
+                                   Keyboard="Numeric"
+                                   Style="{StaticResource EditorInputStyle}" />
+                            <Entry x:Name="_intervalEntry"
+                                   Grid.Column="1"
+                                   Placeholder="间隔(ms)"
+                                   Text="800"
+                                   Keyboard="Numeric"
+                                   Style="{StaticResource EditorInputStyle}" />
+                        </Grid>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout x:Name="_swipeEditor" Spacing="8">
+                        <Label Text="滑动起点 / 终点（屏幕坐标）" Style="{StaticResource EditorFieldLabelStyle}" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Entry x:Name="_startXEntry" Placeholder="起点 X" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                            <Entry x:Name="_startYEntry" Grid.Column="1" Placeholder="起点 Y" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Entry x:Name="_endXEntry" Placeholder="终点 X" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                            <Entry x:Name="_endYEntry" Grid.Column="1" Placeholder="终点 Y" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                        </Grid>
+                        <Button Text="高亮滑动路径"
+                                Style="{StaticResource EditorSecondaryButtonStyle}"
+                                Clicked="OnPreviewSwipeClicked" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout x:Name="_tapEditor" Spacing="8">
+                        <Label x:Name="_tapModeLabel" Text="点击坐标（屏幕坐标）" Style="{StaticResource EditorFieldLabelStyle}" />
+                        <Grid x:Name="_tapCoordinateGrid" ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <Entry x:Name="_tapXEntry" Placeholder="点击 X" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                            <Entry x:Name="_tapYEntry" Grid.Column="1" Placeholder="点击 Y" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <Label Text="优先使用上一次 OCR 命中坐标"
+                                   FontSize="14"
+                                   TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                                   VerticalOptions="Center" />
+                            <Switch x:Name="_useLastOcrMatchPointSwitch"
+                                    Grid.Column="1"
+                                    Toggled="OnUseLastOcrMatchPointToggled"
+                                    IsToggled="False" />
+                        </Grid>
+                        <Button Text="高亮点击位置"
+                                Style="{StaticResource EditorSecondaryButtonStyle}"
+                                Clicked="OnPreviewTapClicked" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout x:Name="_durationEditor" Spacing="8">
+                        <Label Text="时长（毫秒）" Style="{StaticResource EditorFieldLabelStyle}" />
+                        <Entry x:Name="_durationEntry"
+                               Placeholder="时长(ms)"
+                               Text="300"
+                               Keyboard="Numeric"
+                               Style="{StaticResource EditorInputStyle}" />
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout x:Name="_toneEditor" Spacing="8">
+                        <Label Text="提示音类型" Style="{StaticResource EditorFieldLabelStyle}" />
+                        <Picker x:Name="_toneKindPicker"
+                                Title="选择提示音"
+                                Style="{StaticResource EditorPickerStyle}" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                            <Label Text="使用系统提示音"
+                                   FontSize="14"
+                                   TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                                   VerticalOptions="Center" />
+                            <Switch x:Name="_useSystemToneSwitch"
+                                    Grid.Column="1"
+                                    IsToggled="True" />
+                        </Grid>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout x:Name="_vibrationEditor" Spacing="8">
+                        <Label Text="震动方式" Style="{StaticResource EditorFieldLabelStyle}" />
+                        <Picker x:Name="_vibrationPatternPicker"
+                                Title="选择震动方式"
+                                Style="{StaticResource EditorPickerStyle}" />
+                    </VerticalStackLayout>
+
+                    <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                        <Button Text="新增步骤" Style="{StaticResource EditorPrimaryButtonStyle}" Clicked="OnAddStepClicked" />
+                        <Button Grid.Column="1" Text="更新选中" Style="{StaticResource EditorPrimaryButtonStyle}" Clicked="OnUpdateStepClicked" />
+                        <Button Grid.Row="1" Text="上移" Style="{StaticResource EditorSecondaryButtonStyle}" Clicked="OnMoveStepUpClicked" />
+                        <Button Grid.Row="1" Grid.Column="1" Text="下移" Style="{StaticResource EditorSecondaryButtonStyle}" Clicked="OnMoveStepDownClicked" />
+                        <Button Grid.Row="2" Text="删除选中" Style="{StaticResource EditorDangerButtonStyle}" Clicked="OnDeleteStepClicked" />
+                        <Button x:Name="_testStepButton" Grid.Row="2" Grid.Column="1" Text="测试此步骤" Style="{StaticResource EditorPrimaryButtonStyle}" Clicked="OnTestStepClicked" />
+                    </Grid>
+
+                    <Border x:Name="_branchEditor"
+                            IsVisible="False"
+                            Padding="14"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryLightDark}}"
+                            Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 18">
+                        <VerticalStackLayout Spacing="10">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                                <VerticalStackLayout Spacing="3">
+                                     <Label Text="子分支"
+                                           FontSize="16"
+                                           FontAttributes="Bold"
+                                           TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                                    <Label x:Name="_branchMetaLabel"
+                                         Text="选择当前分支后，可为该分支编排步骤。"
+                                           FontSize="12"
+                                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                                </VerticalStackLayout>
+                                <Picker x:Name="_branchPicker"
+                                        Grid.Column="1"
+                                        WidthRequest="128"
+                                        Title="选择分支"
+                                        Style="{StaticResource EditorPickerStyle}"
+                                        SelectedIndexChanged="OnBranchPickerChanged" />
+                            </Grid>
+
+                            <CollectionView x:Name="_branchCollectionView"
+                                            HeightRequest="220"
+                                            SelectionMode="Single"
+                                            SelectionChanged="OnBranchStepSelectionChanged">
+                                <CollectionView.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="12"
+                                                Margin="0,0,0,8"
+                                                BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource PageBackgroundDark}}"
+                                                Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
+                                                StrokeThickness="1"
+                                                StrokeShape="RoundRectangle 16">
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                                <Border WidthRequest="30"
+                                                        HeightRequest="30"
+                                                        BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource PageBackgroundDark}}"
+                                                        Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
+                                                        StrokeThickness="1"
+                                                        StrokeShape="RoundRectangle 10">
+                                                    <Label Text="{Binding Number}"
+                                                           FontSize="12"
+                                                           FontAttributes="Bold"
+                                                           TextColor="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource TextPrimaryDarkTheme}}"
+                                                           HorizontalTextAlignment="Center"
+                                                           VerticalTextAlignment="Center" />
+                                                </Border>
+                                                <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                                    <Label Text="{Binding Name}"
+                                                           FontSize="14"
+                                                           FontAttributes="Bold"
+                                                           TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                                                           LineBreakMode="TailTruncation" />
+                                                    <Label Text="{Binding Detail}"
+                                                           FontSize="12"
+                                                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}"
+                                                           LineBreakMode="WordWrap" />
+                                                </VerticalStackLayout>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </CollectionView.ItemTemplate>
+                            </CollectionView>
+
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                                <Button Text="新增到分支" Style="{StaticResource EditorPrimaryButtonStyle}" Clicked="OnAddBranchStepClicked" />
+                                <Button Grid.Column="1" Text="更新分支步骤" Style="{StaticResource EditorPrimaryButtonStyle}" Clicked="OnUpdateBranchStepClicked" />
+                                <Button Grid.Row="1" Text="分支上移" Style="{StaticResource EditorSecondaryButtonStyle}" Clicked="OnMoveBranchStepUpClicked" />
+                                <Button Grid.Row="1" Grid.Column="1" Text="分支下移" Style="{StaticResource EditorSecondaryButtonStyle}" Clicked="OnMoveBranchStepDownClicked" />
+                                <Button Grid.Row="2" Text="删除分支步骤" Style="{StaticResource EditorDangerButtonStyle}" Clicked="OnDeleteBranchStepClicked" />
+                                <Button x:Name="_testBranchStepButton" Grid.Row="2" Grid.Column="1" Text="测试分支步骤" Style="{StaticResource EditorPrimaryButtonStyle}" Clicked="OnTestStepClicked" />
+                                <Button x:Name="_addHitTapBranchStepButton" Grid.Row="3" Grid.ColumnSpan="2" Text="新增点击命中" Style="{StaticResource EditorSecondaryButtonStyle}" Clicked="OnAddHitTapBranchStepClicked" IsVisible="False" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <Border x:Name="_loopEditor"
+                            IsVisible="False"
+                            Padding="14"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryLightDark}}"
+                            Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 18">
+                        <VerticalStackLayout Spacing="10">
+                            <VerticalStackLayout Spacing="3">
+                                <Label Text="循环体"
+                                       FontSize="16"
+                                       FontAttributes="Bold"
+                                       TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                                <Label x:Name="_loopMetaLabel"
+                                       Text="未命中时会执行循环体步骤，然后等待间隔后继续检查。"
+                                       FontSize="12"
+                                       TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                            </VerticalStackLayout>
+
+                            <CollectionView x:Name="_loopCollectionView"
+                                            HeightRequest="220"
+                                            SelectionMode="Single"
+                                            SelectionChanged="OnLoopStepSelectionChanged">
+                                <CollectionView.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Padding="12"
+                                                Margin="0,0,0,8"
+                                                BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource PageBackgroundDark}}"
+                                                Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
+                                                StrokeThickness="1"
+                                                StrokeShape="RoundRectangle 16">
+                                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                                <Border WidthRequest="30"
+                                                        HeightRequest="30"
+                                                        BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource PageBackgroundDark}}"
+                                                        Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
+                                                        StrokeThickness="1"
+                                                        StrokeShape="RoundRectangle 10">
+                                                    <Label Text="{Binding Number}"
+                                                           FontSize="12"
+                                                           FontAttributes="Bold"
+                                                           TextColor="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource TextPrimaryDarkTheme}}"
+                                                           HorizontalTextAlignment="Center"
+                                                           VerticalTextAlignment="Center" />
+                                                </Border>
+                                                <VerticalStackLayout Grid.Column="1" Spacing="3">
+                                                    <Label Text="{Binding Name}"
+                                                           FontSize="14"
+                                                           FontAttributes="Bold"
+                                                           TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                                                           LineBreakMode="TailTruncation" />
+                                                    <Label Text="{Binding Detail}"
+                                                           FontSize="12"
+                                                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}"
+                                                           LineBreakMode="WordWrap" />
+                                                </VerticalStackLayout>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </CollectionView.ItemTemplate>
+                            </CollectionView>
+
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
+                                <Button Text="新增到循环体" Style="{StaticResource EditorPrimaryButtonStyle}" Clicked="OnAddLoopStepClicked" />
+                                <Button Grid.Column="1" Text="更新循环步骤" Style="{StaticResource EditorPrimaryButtonStyle}" Clicked="OnUpdateLoopStepClicked" />
+                                <Button Grid.Row="1" Text="循环上移" Style="{StaticResource EditorSecondaryButtonStyle}" Clicked="OnMoveLoopStepUpClicked" />
+                                <Button Grid.Row="1" Grid.Column="1" Text="循环下移" Style="{StaticResource EditorSecondaryButtonStyle}" Clicked="OnMoveLoopStepDownClicked" />
+                                <Button Grid.Row="2" Text="删除循环步骤" Style="{StaticResource EditorDangerButtonStyle}" Clicked="OnDeleteLoopStepClicked" />
+                                <Button x:Name="_testLoopStepButton" Grid.Row="2" Grid.Column="1" Text="测试循环步骤" Style="{StaticResource EditorPrimaryButtonStyle}" Clicked="OnTestStepClicked" />
+                            </Grid>
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource EditorSectionStyle}">
+                <VerticalStackLayout Spacing="10">
+                    <Grid ColumnDefinitions="4,*" ColumnSpacing="10">
+                        <BoxView WidthRequest="4"
+                                 HeightRequest="22"
+                                 CornerRadius="2"
+                                 Color="{StaticResource Primary}"
+                                 VerticalOptions="Center" />
+                        <Label Grid.Column="1"
+                               Text="步骤列表"
+                               FontSize="18"
+                               FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                               VerticalTextAlignment="Center" />
+                    </Grid>
+                    <Label Text="点击步骤可回填到上方表单，方便调整参数和顺序。"
+                           FontSize="12"
+                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                    <CollectionView x:Name="_stepCollectionView"
+                                    HeightRequest="360"
+                                    SelectionMode="Single"
+                                    SelectionChanged="OnStepSelectionChanged">
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate>
+                                <Border Padding="14"
+                                        Margin="0,0,0,10"
+                                        BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource PageBackgroundDark}}"
+                                        Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
+                                        StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 18">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                        <Border WidthRequest="34"
+                                                HeightRequest="34"
+                                                BackgroundColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryLightDark}}"
+                                                Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
+                                                StrokeThickness="1"
+                                                StrokeShape="RoundRectangle 12">
+                                            <Label Text="{Binding Number}"
+                                                   FontSize="13"
+                                                   FontAttributes="Bold"
+                                                   TextColor="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource TextPrimaryDarkTheme}}"
+                                                   HorizontalTextAlignment="Center"
+                                                   VerticalTextAlignment="Center" />
+                                        </Border>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                            <Label Text="{Binding Name}"
+                                                   FontSize="15"
+                                                   FontAttributes="Bold"
+                                                   TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                                                   LineBreakMode="TailTruncation" />
+                                            <Label Text="{Binding Detail}"
+                                                   FontSize="12"
+                                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}"
+                                                   LineBreakMode="WordWrap" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </VerticalStackLayout>
+            </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <BoxView x:Name="_flowMenuDismissLayer"
+                 IsVisible="False"
+                 Color="Transparent"
+                 BackgroundColor="Transparent">
+            <BoxView.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnFlowMenuDismissTapped" />
+            </BoxView.GestureRecognizers>
+        </BoxView>
+
+        <Border x:Name="_flowMenuPanel"
+                IsVisible="False"
+                HorizontalOptions="End"
+                VerticalOptions="Start"
+                Margin="0,8,16,0"
+                WidthRequest="210"
+                Padding="8"
+                BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource CardBackgroundDark}}"
+                Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 16">
+            <Border.Shadow>
+                <Shadow Brush="#55000000"
+                        Offset="0,8"
+                        Radius="18"
+                        Opacity="0.25" />
+            </Border.Shadow>
+            <VerticalStackLayout Spacing="2">
+                <Grid HeightRequest="44" Padding="10,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnRenameFlowMenuTapped" />
+                    </Grid.GestureRecognizers>
+                    <Label Text="&#xe65d;"
+                           FontFamily="IconFont"
+                           FontSize="20"
+                           VerticalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                    <Label Grid.Column="1"
+                           Text="重命名"
+                           FontSize="15"
+                           VerticalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                </Grid>
+
+                <Grid HeightRequest="44" Padding="10,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnDuplicateFlowMenuTapped" />
+                    </Grid.GestureRecognizers>
+                    <Label Text="&#xe620;"
+                           FontFamily="IconFont"
+                           FontSize="20"
+                           VerticalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                    <Label Grid.Column="1"
+                           Text="创建副本"
+                           FontSize="15"
+                           VerticalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                </Grid>
+
+                <Grid HeightRequest="44" Padding="10,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnSetDefaultFlowMenuTapped" />
+                    </Grid.GestureRecognizers>
+                    <Label Text="&#xe602;"
+                           FontFamily="IconFont"
+                           FontSize="20"
+                           VerticalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                    <Label Grid.Column="1"
+                           Text="设为默认"
+                           FontSize="15"
+                           VerticalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                </Grid>
+
+                <Grid HeightRequest="44" Padding="10,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnExportFlowMenuTapped" />
+                    </Grid.GestureRecognizers>
+                    <Label Text="&#xe603;"
+                           FontFamily="IconFont"
+                           FontSize="20"
+                           VerticalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                    <Label Grid.Column="1"
+                           Text="导出流程"
+                           FontSize="15"
+                           VerticalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                </Grid>
+
+                <BoxView HeightRequest="1" Margin="8,4" Color="{StaticResource CardStroke}" />
+
+                <Grid HeightRequest="44" Padding="10,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnDeleteFlowMenuTapped" />
+                    </Grid.GestureRecognizers>
+                    <Label Text="&#xe6cd;"
+                           FontFamily="IconFont"
+                           FontSize="20"
+                           VerticalTextAlignment="Center"
+                           TextColor="{StaticResource Danger}" />
+                    <Label Grid.Column="1"
+                           Text="删除"
+                           FontSize="15"
+                           FontAttributes="Bold"
+                           VerticalTextAlignment="Center"
+                           TextColor="{StaticResource Danger}" />
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+</ContentPage>

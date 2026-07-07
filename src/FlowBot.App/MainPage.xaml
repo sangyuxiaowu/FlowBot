@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="FlowBot.App.MainPage"
+             Title="我的流程"
+             BackgroundColor="{AppThemeBinding Light={StaticResource PageBackground}, Dark={StaticResource PageBackgroundDark}}">
+
+    <ContentPage.ToolbarItems>
+        <ToolbarItem Text="菜单" Order="Primary" Priority="0" Clicked="OnHomeMenuClicked">
+            <ToolbarItem.IconImageSource>
+                <FontImageSource Glyph="&#xe61b;"
+                                 FontFamily="IconFont"
+                                 Color="{StaticResource White}"
+                                 Size="24" />
+            </ToolbarItem.IconImageSource>
+        </ToolbarItem>
+    </ContentPage.ToolbarItems>
+
+    <Grid Padding="20,18,20,24" RowDefinitions="Auto,*" RowSpacing="16">
+
+        <VerticalStackLayout Grid.Row="0" Spacing="10">
+            <Border x:Name="AccessibilityBanner"
+                    Style="{StaticResource BannerBorderStyle}"
+                    Padding="14,12"
+                    IsVisible="False">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <Label Text="⚠"
+                           FontSize="18"
+                           VerticalOptions="Center"
+                           TextColor="{StaticResource Warning}" />
+                    <Label Grid.Column="1"
+                           Text="请先启用系统无障碍服务"
+                           FontSize="14"
+                           FontAttributes="Bold"
+                           VerticalTextAlignment="Center"
+                           TextColor="{StaticResource Warning}" />
+                    <Button Grid.Column="2"
+                            Text="去开启"
+                            Clicked="OnOpenAccessibilitySettingsClicked"
+                            FontSize="12"
+                            HeightRequest="34"
+                            Padding="12,6"
+                            CornerRadius="10"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource CardBackgroundDark}}"
+                            TextColor="{StaticResource Warning}" />
+                </Grid>
+            </Border>
+
+            <Border x:Name="OverlayBanner"
+                    Style="{StaticResource BannerBorderStyle}"
+                    Padding="14,12"
+                    IsVisible="False">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <Label Text="⚠"
+                           FontSize="18"
+                           VerticalOptions="Center"
+                           TextColor="{StaticResource Warning}" />
+                    <Label Grid.Column="1"
+                           Text="请先开启悬浮窗权限"
+                           FontSize="14"
+                           FontAttributes="Bold"
+                           VerticalTextAlignment="Center"
+                           TextColor="{StaticResource Warning}" />
+                    <Button Grid.Column="2"
+                            Text="去开启"
+                            Clicked="OnRequestOverlayClicked"
+                            FontSize="12"
+                            HeightRequest="34"
+                            Padding="12,6"
+                            CornerRadius="10"
+                            BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource CardBackgroundDark}}"
+                            TextColor="{StaticResource Warning}" />
+                </Grid>
+            </Border>
+        </VerticalStackLayout>
+
+        <CollectionView Grid.Row="1"
+                        x:Name="FlowCollectionView"
+                        SelectionMode="None">
+                <CollectionView.EmptyView>
+                    <VerticalStackLayout Padding="24,40" Spacing="8">
+                        <Label Text="还没有流程"
+                               FontSize="18"
+                               HorizontalTextAlignment="Center"
+                               FontAttributes="Bold" />
+                           <Label Text="点击右上角菜单，创建或导入流程。"
+                               FontSize="13"
+                               HorizontalTextAlignment="Center"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                    </VerticalStackLayout>
+                </CollectionView.EmptyView>
+
+                <CollectionView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,0,0,10" MinimumHeightRequest="92">
+                            <Border Style="{StaticResource CardBorderStyle}"
+                                    Padding="16,14"
+                                    StrokeShape="RoundRectangle 20">
+                                <Border.GestureRecognizers>
+                                    <TapGestureRecognizer CommandParameter="{Binding Id}"
+                                                          Tapped="OnFlowCardTapped" />
+                                    <DragGestureRecognizer DragStarting="OnFlowDragStarting"
+                                                           DropCompleted="OnFlowDropCompleted" />
+                                    <DropGestureRecognizer AllowDrop="True"
+                                                           DragOver="OnFlowDragOver"
+                                                           Drop="OnFlowDrop" />
+                                </Border.GestureRecognizers>
+                                  <Grid ColumnDefinitions="*,Auto,Auto"
+                                      RowDefinitions="Auto,Auto"
+                                      RowSpacing="8"
+                                      ColumnSpacing="10">
+                                    <Label Text="{Binding Name}"
+                                           FontAttributes="Bold"
+                                           FontSize="17" />
+                                    <Border Grid.Column="1"
+                                            IsVisible="{Binding IsCurrent}"
+                                            Padding="12,5"
+                                            VerticalOptions="Start"
+                                            BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource PrimaryLightDark}}"
+                                            Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
+                                            StrokeThickness="1"
+                                            StrokeShape="RoundRectangle 999">
+                                        <Label Text="默认"
+                                               FontSize="12"
+                                               FontAttributes="Bold"
+                                               HorizontalTextAlignment="Center"
+                                               TextColor="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                                    </Border>
+                                    <Button Grid.Column="2"
+                                            Grid.RowSpan="2"
+                                            Text="&#xec61;"
+                                            FontFamily="IconFont"
+                                            FontSize="32"
+                                            WidthRequest="44"
+                                            HeightRequest="44"
+                                            Padding="0"
+                                            CornerRadius="0"
+                                            BackgroundColor="Transparent"
+                                            TextColor="{StaticResource Primary}"
+                                            CommandParameter="{Binding Id}"
+                                            Clicked="OnRunFlowClicked" />
+                                    <Label Grid.Row="1"
+                                           Grid.ColumnSpan="2"
+                                           Text="{Binding Subtitle}"
+                                           FontSize="13"
+                                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+        </CollectionView>
+
+        <BoxView x:Name="HomeMenuDismissLayer"
+                 Grid.RowSpan="2"
+                 IsVisible="False"
+                 Color="Transparent"
+                 BackgroundColor="Transparent">
+            <BoxView.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnHomeMenuDismissTapped" />
+            </BoxView.GestureRecognizers>
+        </BoxView>
+
+        <Border x:Name="HomeMenuPanel"
+                Grid.RowSpan="2"
+                IsVisible="False"
+                HorizontalOptions="End"
+                VerticalOptions="Start"
+                Margin="0,8,0,0"
+                WidthRequest="190"
+                Padding="8"
+                BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource CardBackgroundDark}}"
+                Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 16">
+            <Border.Shadow>
+                <Shadow Brush="#55000000"
+                        Offset="0,8"
+                        Radius="18"
+                        Opacity="0.25" />
+            </Border.Shadow>
+            <VerticalStackLayout Spacing="2">
+                <Grid HeightRequest="44" Padding="10,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnAddFlowMenuTapped" />
+                    </Grid.GestureRecognizers>
+                    <Label Text="&#xe63c;" FontFamily="IconFont" FontSize="20" VerticalTextAlignment="Center" TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                    <Label Grid.Column="1" Text="新建" FontSize="15" VerticalTextAlignment="Center" TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                </Grid>
+                <Grid HeightRequest="44" Padding="10,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnImportFlowMenuTapped" />
+                    </Grid.GestureRecognizers>
+                    <Label Text="&#xe645;" FontFamily="IconFont" FontSize="20" VerticalTextAlignment="Center" TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                    <Label Grid.Column="1" Text="导入" FontSize="15" VerticalTextAlignment="Center" TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                </Grid>
+                <Grid HeightRequest="44" Padding="10,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnLogsMenuTapped" />
+                    </Grid.GestureRecognizers>
+                    <Label Text="&#xe613;" FontFamily="IconFont" FontSize="20" VerticalTextAlignment="Center" TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                    <Label Grid.Column="1" Text="日志" FontSize="15" VerticalTextAlignment="Center" TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                </Grid>
+                <Grid HeightRequest="44" Padding="10,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnSettingsMenuTapped" />
+                    </Grid.GestureRecognizers>
+                    <Label Text="&#xe637;" FontFamily="IconFont" FontSize="20" VerticalTextAlignment="Center" TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                    <Label Grid.Column="1" Text="设置" FontSize="15" VerticalTextAlignment="Center" TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                </Grid>
+                <Grid HeightRequest="44" Padding="10,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnAboutMenuTapped" />
+                    </Grid.GestureRecognizers>
+                    <Label Text="&#xe65e;" FontFamily="IconFont" FontSize="20" VerticalTextAlignment="Center" TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                    <Label Grid.Column="1" Text="关于" FontSize="15" VerticalTextAlignment="Center" TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+
+    </Grid>
+</ContentPage>

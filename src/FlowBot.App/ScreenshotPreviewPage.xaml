@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:shapes="clr-namespace:Microsoft.Maui.Controls.Shapes;assembly=Microsoft.Maui.Controls"
+             x:Class="FlowBot.App.ScreenshotPreviewPage"
+             Title="截图测试"
+             BackgroundColor="Black">
+
+    <Grid x:Name="RootGrid"
+          RowDefinitions="*,Auto"
+          RowSpacing="10"
+          Padding="10,10,10,14">
+        <Grid x:Name="StageGrid"
+              Grid.Row="0"
+                  BackgroundColor="Black">
+            <Image x:Name="PreviewImage"
+                                                                         Margin="6"
+                   Aspect="AspectFit"
+                   BackgroundColor="Black" />
+
+            <Border x:Name="RegionPulseOverlay"
+                    IsVisible="False"
+                    Stroke="#FFFFFF"
+                    StrokeThickness="7"
+                    BackgroundColor="Transparent"
+                    StrokeShape="RoundRectangle 6" />
+
+            <Border x:Name="RegionOverlay"
+                    IsVisible="False"
+                    Stroke="#3E9AFF"
+                    StrokeThickness="4"
+                    BackgroundColor="#333E9AFF"
+                    StrokeShape="RoundRectangle 4" />
+
+            <shapes:Polygon x:Name="QuadPulseOverlay"
+                            IsVisible="False"
+                            Stroke="#FFFFFF"
+                            StrokeThickness="7"
+                            Fill="#00FFFFFF" />
+
+            <shapes:Polygon x:Name="QuadOverlay"
+                            IsVisible="False"
+                            Stroke="#22C55E"
+                            StrokeThickness="4"
+                            Fill="#3322C55E" />
+
+            <BoxView x:Name="SwipeLine"
+                     IsVisible="False"
+                     HeightRequest="6"
+                     Color="#3E9AFF"
+                     AnchorX="0"
+                     AnchorY="0.5" />
+
+            <Border x:Name="StartDot"
+                    IsVisible="False"
+                    WidthRequest="22"
+                    HeightRequest="22"
+                    Stroke="#FFFFFF"
+                    StrokeThickness="2"
+                    BackgroundColor="#3E9AFF"
+                    StrokeShape="RoundRectangle 11" />
+
+            <Border x:Name="EndDot"
+                    IsVisible="False"
+                    WidthRequest="22"
+                    HeightRequest="22"
+                    Stroke="#FFFFFF"
+                    StrokeThickness="2"
+                    BackgroundColor="#D92D20"
+                    StrokeShape="RoundRectangle 11" />
+        </Grid>
+
+        <Border x:Name="ResultPanel"
+                Grid.Row="1"
+                Padding="14,12"
+                BackgroundColor="#E6111827"
+                Stroke="#445566"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 16">
+            <VerticalStackLayout Spacing="6">
+                <Label x:Name="TitleLabel"
+                       FontSize="15"
+                       FontAttributes="Bold"
+                       TextColor="White" />
+                <Label x:Name="DetailLabel"
+                       FontSize="12"
+                       LineBreakMode="WordWrap"
+                       TextColor="#E5E7EB" />
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+</ContentPage>
