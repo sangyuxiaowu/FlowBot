@@ -344,8 +344,8 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
 
     try {
       // Validate nesting depth limits
-      if (editorMode === 'easy' && maxStepDepth(currentPlan.steps || []) > 3) {
-        onShowMessage('编辑器目前最多支持 3 层步骤嵌套嵌套，请先简化结构');
+      if (editorMode === 'easy' && maxStepDepth(currentPlan.steps || []) > 4) {
+        onShowMessage('编辑器目前最多支持 4 层步骤嵌套，请先简化结构');
         setSaving(false);
         return;
       }
@@ -792,8 +792,8 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
     
     const parts = parentPath.split('.');
     const nestDepth = parts.filter(p => ['whenMatched', 'whenNotMatched', 'loopSteps', 'defaultSteps', 'steps'].includes(p)).length + 1;
-    if (nestDepth >= 3) {
-      onShowMessage('编辑器目前最多支持 3 层步骤嵌套');
+    if (nestDepth >= 4) {
+      onShowMessage('编辑器目前最多支持 4 层步骤嵌套');
       return;
     }
 

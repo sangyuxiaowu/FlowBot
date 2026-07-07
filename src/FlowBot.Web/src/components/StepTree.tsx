@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, ChevronDown, ChevronRight } from 'lucide-react';
 import { Step, StepKind, BootstrapInfo } from '../types';
 
 interface StepTreeProps {
@@ -55,6 +55,8 @@ export default function StepTree({
   handleAddChildStep,
   bootstrap
 }: StepTreeProps) {
+  const [collapsedSteps, setCollapsedSteps] = React.useState<Record<number, boolean>>({});
+
   return (
     <div className="space-y-1">
       <div className="text-[10px] font-black text-slate-500 tracking-wider uppercase px-1 py-1 flex items-center justify-between font-mono">
@@ -163,6 +165,12 @@ export default function StepTree({
             return bootstrap?.stepKinds.find(x => x.value === k)?.display || '未知类型';
           };
 
+          // Check if step has children branches
+          const hasChildren = 
+            (step.kind === StepKind.Text && ((step.whenMatched && step.whenMatched.length > 0) || (step.whenNotMatched && step.whenNotMatched.length > 0))) ||
+            (step.kind === StepKind.Repeat && step.loopSteps && step.loopSteps.length > 0) ||
+            (step.kind === StepKind.OcrSwitch && (((step.ocrBranches && step.ocrBranches.length > 0)) || (step.defaultSteps && step.defaultSteps.length > 0)));
+
           return (
             <div key={idx} className="space-y-2">
               {/* Step card element draggable */}
@@ -184,13 +192,29 @@ export default function StepTree({
                 `}
               >
                 <div className="flex justify-between items-center gap-2 mb-1.5 font-sans">
-                  <span className="font-extrabold tracking-tight truncate flex items-center gap-1">
-                    <span className="text-[10px] text-slate-400 font-bold bg-slate-950 rounded w-4 h-4 inline-flex items-center justify-center font-mono">
+                  <span className="font-extrabold tracking-tight truncate flex items-center gap-1.5">
+                    {hasChildren && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setCollapsedSteps(prev => ({ ...prev, [idx]: !prev[idx] }));
+                        }}
+                        className="p-0.5 hover:bg-slate-800 rounded transition text-slate-400 hover:text-slate-200 cursor-pointer flex items-center justify-center shrink-0"
+                        title={collapsedSteps[idx] ? "展开子分支" : "折叠子分支"}
+                      >
+                        {collapsedSteps[idx] ? (
+                          <ChevronRight className="h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDown className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    )}
+                    <span className="text-[10px] text-slate-400 font-bold bg-slate-950 rounded w-4 h-4 inline-flex items-center justify-center font-mono shrink-0">
                       {idx + 1}
                     </span>
-                    {step.name || '未命名步骤'}
+                    <span className="truncate">{step.name || '未命名步骤'}</span>
                   </span>
-                  <span className="text-[10px] font-extrabold text-slate-400 bg-slate-950 px-1.5 py-0.5 rounded font-mono">
+                  <span className="text-[10px] font-extrabold text-slate-400 bg-slate-950 px-1.5 py-0.5 rounded font-mono shrink-0">
                     {getTypeName(step.kind)}
                   </span>
                 </div>
@@ -199,8 +223,18 @@ export default function StepTree({
                   {getStepSummaryLabel(step)}
                 </p>
 
+                {collapsedSteps[idx] && hasChildren && (
+                  <div className="mt-1.5 mb-2 text-[10px] text-sky-400/80 font-bold font-mono">
+                    • 已折叠 {
+                      (step.kind === StepKind.Text ? ((step.whenMatched?.length || 0) + (step.whenNotMatched?.length || 0)) :
+                       step.kind === StepKind.Repeat ? (step.loopSteps?.length || 0) :
+                       ((step.ocrBranches?.reduce((sum, b) => sum + (b.steps?.length || 0), 0) || 0) + (step.defaultSteps?.length || 0)))
+                    } 个子步骤
+                  </div>
+                )}
+
                 {/* Inline nested creation action overlays */}
-                {partsDepth(listPath) < 3 && (
+                {partsDepth(listPath) < 4 && (
                   <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-slate-800">
                     {step.kind === StepKind.Text && (
                       <>
@@ -243,7 +277,7 @@ export default function StepTree({
               </div>
 
               {/* Sub nesting branches */}
-              {nestedTrees.length > 0 && (
+              {nestedTrees.length > 0 && !collapsedSteps[idx] && (
                 <div className="space-y-3 pl-3">
                   {nestedTrees}
                 </div>
