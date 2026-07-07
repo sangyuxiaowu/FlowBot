@@ -310,7 +310,8 @@ public static class FlowDslSerializer
                     builder.Append(indent).Append("  case (")
                         .Append(SerializeRegion(branch.Region)).Append(", ")
                         .Append(Quote(branch.ExpectedText)).Append(", ")
-                        .Append(Quote(branch.MatchMode.ToString())).AppendLine(") {");
+                        .Append(Quote(branch.MatchMode.ToString())).Append(", ")
+                        .Append(Quote(string.IsNullOrWhiteSpace(branch.Name) ? $"分支 {step.OcrBranches.IndexOf(branch) + 1}" : branch.Name)).AppendLine(") {");
                     WriteSteps(builder, branch.Steps, indentLevel + 2);
                     builder.Append(indent).AppendLine("  }");
                 }
@@ -454,7 +455,8 @@ public static class FlowDslSerializer
                     builder.Append(indent).Append("  case (")
                         .Append(SerializeRegion(branch.Region)).Append(", ")
                         .Append(Quote(branch.ExpectedText)).Append(", ")
-                        .Append(Quote(branch.MatchMode.ToString())).AppendLine(") {");
+                        .Append(Quote(branch.MatchMode.ToString())).Append(", ")
+                        .Append(Quote(branch.Name)).AppendLine(") {");
                     WriteStatements(builder, branch.Body, indentLevel + 2);
                     builder.Append(indent).AppendLine("  }");
                 }
@@ -908,7 +910,7 @@ public static class FlowDslSerializer
                         {
                             ocrSwitchStep.OcrBranches.Add(new OcrBranchCase
                             {
-                                Name = $"分支 {ocrSwitchStep.OcrBranches.Count + 1}",
+                                Name = string.IsNullOrWhiteSpace(branch.Name) ? $"分支 {ocrSwitchStep.OcrBranches.Count + 1}" : branch.Name,
                                 Region = branch.Region,
                                 ExpectedText = branch.ExpectedText,
                                 MatchMode = branch.MatchMode,
@@ -1098,15 +1100,21 @@ public static class FlowDslSerializer
                 if (current.StartsWith("case (", StringComparison.Ordinal))
                 {
                     var args = ParseCallArguments(current, "case (", ") {");
+                    if (args.Count is < 3 or > 4)
+                    {
+                        throw CreateDiagnostic($"OCR 分支 case 参数数量无效：{current}");
+                    }
+
+                    var branchName = args.Count == 4 ? ParseString(args[3]) : $"分支 {branches.Count + 1}";
                     var branch = new OcrBranchCase
                     {
-                        Name = $"分支 {branches.Count + 1}",
+                        Name = branchName,
                         Region = ParseRegionReference(args[0]),
                         ExpectedText = ParseString(args[1]),
                         MatchMode = ParseEnum<TextMatchMode>(args[2])
                     };
                     _index++;
-                    branches.Add(new OcrBranchSyntax(branch.Region, branch.ExpectedText, branch.MatchMode, ParseBlockStatements()));
+                    branches.Add(new OcrBranchSyntax(branch.Name, branch.Region, branch.ExpectedText, branch.MatchMode, ParseBlockStatements()));
                     continue;
                 }
 
@@ -1366,7 +1374,7 @@ public static class FlowDslSerializer
 
     private sealed record OcrBranchSwitchStatement(AutomationStep TemplateStep, List<OcrBranchSyntax> Branches, List<Statement> DefaultBody, int Line) : Statement(Line);
 
-    private sealed record OcrBranchSyntax(ScreenRegion Region, string ExpectedText, TextMatchMode MatchMode, List<Statement> Body);
+    private sealed record OcrBranchSyntax(string Name, ScreenRegion Region, string ExpectedText, TextMatchMode MatchMode, List<Statement> Body);
 
     private sealed record CallStatement(string FunctionName, int Line) : Statement(Line);
 
