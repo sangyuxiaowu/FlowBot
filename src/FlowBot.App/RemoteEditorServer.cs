@@ -5,6 +5,7 @@ using System.Net.Sockets;
 using System.Text.Encodings.Web;
 using System.Text;
 using System.Text.Json;
+using System.Globalization;
 using FlowBot.Core;
 
 namespace FlowBot.App;
@@ -12,16 +13,7 @@ namespace FlowBot.App;
 public sealed class RemoteEditorServer : IDisposable
 {
     private const int PreferredPort = 8787;
-    private static readonly Dictionary<string, (string FileName, string ContentType)> StaticAssets = new(StringComparer.Ordinal)
-    {
-        ["/assets/remote-editor.css"] = ("remote-editor.css", "text/css; charset=utf-8"),
-        ["/assets/remote-editor-shared.js"] = ("remote-editor-shared.js", "text/javascript; charset=utf-8"),
-        ["/assets/remote-editor-render.js"] = ("remote-editor-render.js", "text/javascript; charset=utf-8"),
-        ["/assets/remote-editor-main.js"] = ("remote-editor-main.js", "text/javascript; charset=utf-8")
-    };
-
     private static readonly Lazy<Task<string>> EditorHtml = new(ReadEditorHtmlAsync);
-    private static readonly Lazy<Task<string>> ExecutionLogsHtml = new(ReadExecutionLogsHtmlAsync);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -273,15 +265,9 @@ public sealed class RemoteEditorServer : IDisposable
             return;
         }
 
-        if (method == "GET" && path is "/logs" or "/logs.html")
+        if (method == "GET" && TryResolvePackagedEditorAsset(path, out var assetPath))
         {
-            await WriteTextAsync(stream, 200, await ExecutionLogsHtml.Value, "text/html; charset=utf-8", cancellationToken);
-            return;
-        }
-
-        if (method == "GET" && StaticAssets.TryGetValue(path, out var asset))
-        {
-            await WriteTextAsync(stream, 200, await ReadPackagedTextAsync(asset.FileName), asset.ContentType, cancellationToken);
+            await WritePackagedAssetAsync(stream, assetPath, cancellationToken);
             return;
         }
 
@@ -816,19 +802,93 @@ public sealed class RemoteEditorServer : IDisposable
 
     private static async Task<string> ReadEditorHtmlAsync()
     {
-        return await ReadPackagedTextAsync("remote-editor.html");
+        return await ReadPackagedTextAsync("remote-editor/index.html");
     }
 
-    private static async Task<string> ReadExecutionLogsHtmlAsync()
+    private static bool TryResolvePackagedEditorAsset(string requestPath, out string assetPath)
     {
-        return await ReadPackagedTextAsync("execution-logs.html");
+        assetPath = string.Empty;
+        if (string.IsNullOrWhiteSpace(requestPath))
+        {
+            return false;
+        }
+
+        var path = requestPath.Split('?', 2)[0];
+        if (!path.StartsWith("/", StringComparison.Ordinal) || path is "/" or "/index.html")
+        {
+            return false;
+        }
+
+        var trimmed = path.TrimStart('/');
+        if (string.IsNullOrWhiteSpace(trimmed))
+        {
+            return false;
+        }
+
+        var segments = trimmed.Split('/', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (segments.Length == 0 || segments.Any(segment => segment == "." || segment == ".."))
+        {
+            return false;
+        }
+
+        assetPath = $"remote-editor/{string.Join("/", segments)}";
+        return true;
+    }
+
+    private static async Task WritePackagedAssetAsync(Stream stream, string assetPath, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var bytes = await ReadPackagedBytesAsync(assetPath);
+            await WriteBytesAsync(stream, 200, bytes, GuessContentType(assetPath), cancellationToken);
+        }
+        catch (FileNotFoundException)
+        {
+            await WriteJsonAsync(stream, 404, new ErrorResponse("静态资源不存在。"), cancellationToken);
+        }
+    }
+
+    private static string GuessContentType(string assetPath)
+    {
+        return Path.GetExtension(assetPath).ToLower(CultureInfo.InvariantCulture) switch
+        {
+            ".css" => "text/css; charset=utf-8",
+            ".htm" or ".html" => "text/html; charset=utf-8",
+            ".js" => "text/javascript; charset=utf-8",
+            ".json" => "application/json; charset=utf-8",
+            ".svg" => "image/svg+xml",
+            ".png" => "image/png",
+            ".jpg" or ".jpeg" => "image/jpeg",
+            ".webp" => "image/webp",
+            _ => "application/octet-stream"
+        };
     }
 
     private static async Task<string> ReadPackagedTextAsync(string fileName)
     {
-        await using var stream = await FileSystem.OpenAppPackageFileAsync(fileName);
+        await using var stream = await OpenPackagedFileAsync(fileName);
         using var reader = new StreamReader(stream, Encoding.UTF8);
         return await reader.ReadToEndAsync();
+    }
+
+    private static async Task<byte[]> ReadPackagedBytesAsync(string fileName)
+    {
+        await using var stream = await OpenPackagedFileAsync(fileName);
+        using var memory = new MemoryStream();
+        await stream.CopyToAsync(memory);
+        return memory.ToArray();
+    }
+
+    private static async Task<Stream> OpenPackagedFileAsync(string fileName)
+    {
+        try
+        {
+            return await FileSystem.OpenAppPackageFileAsync(fileName);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            throw new FileNotFoundException($"打包资源不存在: {fileName}", fileName, ex);
+        }
     }
 
     public void Dispose()

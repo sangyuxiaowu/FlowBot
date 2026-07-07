@@ -16,8 +16,8 @@ from urllib.parse import urljoin, urlsplit
 from urllib.request import Request, urlopen
 
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_EDITOR_ROOT = REPO_ROOT / "src" / "FlowBot.App" / "Resources" / "Raw"
+SCRIPT_DIR = Path(__file__).resolve().parent
+DEFAULT_EDITOR_ROOT = SCRIPT_DIR.parent / "src" / "FlowBot.App" / "Resources" / "Raw" / "remote-editor"
 HOP_BY_HOP_HEADERS = {
     "connection",
     "keep-alive",
@@ -52,28 +52,18 @@ def normalize_upstream(url: str) -> str:
     return value.rstrip("/") + "/"
 
 
-def sanitize_asset_path(raw_path: str) -> Path | None:
-    if not raw_path.startswith("/assets/"):
-        return None
-    relative = raw_path[len("/assets/") :]
+def resolve_local_file(editor_root: Path, request_path: str) -> Path | None:
+    path_only = request_path.split("?", 1)[0]
+    if path_only in {"/", "/index.html"}:
+        return editor_root / "index.html"
+    # Strip leading slash and resolve relative to editor_root
+    relative = path_only.lstrip("/")
     if not relative:
         return None
     normalized = Path(posixpath.normpath(relative))
     if normalized.is_absolute() or any(part == ".." for part in normalized.parts):
         return None
-    return normalized
-
-
-def resolve_local_file(editor_root: Path, request_path: str) -> Path | None:
-    path_only = request_path.split("?", 1)[0]
-    if path_only in {"/", "/index.html"}:
-        return editor_root / "remote-editor.html"
-    if path_only in {"/logs", "/logs.html"}:
-        return editor_root / "execution-logs.html"
-    asset = sanitize_asset_path(path_only)
-    if asset is None:
-        return None
-    candidate = (editor_root / asset).resolve()
+    candidate = (editor_root / normalized).resolve()
     try:
         candidate.relative_to(editor_root.resolve())
     except ValueError:
@@ -96,7 +86,7 @@ def guess_content_type(file_path: Path) -> str:
 
 def should_proxy(path: str) -> bool:
     path_only = path.split("?", 1)[0]
-    return path_only.startswith("/api/") or path_only == "/api" or path_only in {"/logs", "/logs.html"}
+    return path_only.startswith("/api/") or path_only == "/api"
 
 
 class ProxyHandler(BaseHTTPRequestHandler):
@@ -254,7 +244,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--editor-root",
         default=str(DEFAULT_EDITOR_ROOT),
-        help="本地外部编辑页面目录，默认指向 src/FlowBot.App/Resources/Raw",
+        help="本地静态文件目录，默认指向脚本同级的 dist 目录",
     )
     return parser.parse_args()
 
