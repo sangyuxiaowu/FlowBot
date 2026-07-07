@@ -1,4 +1,3 @@
-using System.Text.Json;
 using FlowBot.Core;
 
 namespace FlowBot.App;
@@ -8,13 +7,9 @@ namespace FlowBot.App;
 /// </summary>
 public static class PlanStore
 {
-    private const string PlanStoreKey = "flowbot.plan.store.v1";
-
-    private static readonly JsonSerializerOptions JsonOptions = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true
-    };
+    private static readonly string StoreDirectory = Path.Combine(FileSystem.AppDataDirectory, "plans");
+    private static readonly string CurrentPlanIdFilePath = Path.Combine(StoreDirectory, "current-plan.txt");
+    private const string MetadataExtension = ".meta";
 
     public sealed class PlanStoreState
     {
@@ -29,39 +24,21 @@ public static class PlanStore
     {
         try
         {
-            var json = Preferences.Default.Get(PlanStoreKey, string.Empty);
-            if (!string.IsNullOrWhiteSpace(json))
+            var state = LoadFromDslFiles();
+            if (state.Plans.Count > 0)
             {
-                var state = JsonSerializer.Deserialize<PlanStoreState>(json, JsonOptions);
-                if (state?.Plans is { Count: > 0 })
-                {
-                    for (var i = 0; i < state.Plans.Count; i++)
-                    {
-                        if (string.IsNullOrWhiteSpace(state.Plans[i].Name))
-                        {
-                            state.Plans[i].Name = $"流程 {i + 1}";
-                        }
-                    }
-
-                    PlanIdentityService.EnsurePlanIds(state.Plans);
-                    state.CurrentPlanId = ResolveCurrentPlanId(state);
-
-                    return state;
-                }
+                return state;
             }
         }
         catch
         {
-            // 损坏的数据回退到默认模板。
+            // 文件仓储损坏则回退到默认模板。
         }
 
         var fallback = AutomationPlanTemplates.CreateDefault();
-        return new PlanStoreState
-        {
-            CurrentPlanId = fallback.Id,
-            CurrentPlanName = fallback.Name,
-            Plans = [fallback]
-        };
+        PlanIdentityService.EnsurePlanIds([fallback]);
+        Save([fallback], fallback.Id);
+        return LoadFromDslFiles();
     }
 
     public static void Save(IReadOnlyList<AutomationPlan> plans, string? currentPlanId)
@@ -69,18 +46,36 @@ public static class PlanStore
         var mutablePlans = plans.ToList();
         PlanIdentityService.EnsurePlanIds(mutablePlans);
 
+        Directory.CreateDirectory(StoreDirectory);
+
+        var expectedFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var plan in mutablePlans)
+        {
+            var filePath = GetPlanFilePath(plan.Id);
+            var metadataPath = GetMetadataFilePath(plan.Id);
+            File.WriteAllText(filePath, FlowDslSerializer.Serialize(plan, "easy"));
+            File.WriteAllText(metadataPath, SerializeMetadata(plan));
+            expectedFileNames.Add(Path.GetFileName(filePath));
+            expectedFileNames.Add(Path.GetFileName(metadataPath));
+        }
+
+        foreach (var filePath in Directory.GetFiles(StoreDirectory))
+        {
+            var fileName = Path.GetFileName(filePath);
+            if (string.Equals(fileName, Path.GetFileName(CurrentPlanIdFilePath), StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (!expectedFileNames.Contains(fileName))
+            {
+                File.Delete(filePath);
+            }
+        }
+
         var currentPlan = mutablePlans.FirstOrDefault(plan => string.Equals(plan.Id, currentPlanId, StringComparison.Ordinal))
             ?? mutablePlans.FirstOrDefault();
-
-        var state = new PlanStoreState
-        {
-            CurrentPlanId = currentPlan?.Id,
-            CurrentPlanName = currentPlan?.Name,
-            Plans = mutablePlans
-        };
-
-        var json = JsonSerializer.Serialize(state, JsonOptions);
-        Preferences.Default.Set(PlanStoreKey, json);
+        File.WriteAllText(CurrentPlanIdFilePath, currentPlan?.Id ?? string.Empty);
     }
 
     /// <summary>
@@ -116,5 +111,99 @@ public static class PlanStore
         }
 
         return state.Plans.FirstOrDefault()?.Id;
+    }
+
+    private static PlanStoreState LoadFromDslFiles()
+    {
+        var state = new PlanStoreState();
+        if (!Directory.Exists(StoreDirectory))
+        {
+            return state;
+        }
+
+        var planFiles = Directory.GetFiles(StoreDirectory, $"*{FlowPlanFileService.Extension}")
+            .OrderBy(path => path, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        foreach (var filePath in planFiles)
+        {
+            var plan = FlowPlanFileService.DeserializePlan(File.ReadAllText(filePath));
+            plan.Id = Path.GetFileNameWithoutExtension(filePath);
+            ApplyMetadata(plan, GetMetadataFilePath(plan.Id));
+            if (string.IsNullOrWhiteSpace(plan.Name))
+            {
+                plan.Name = $"流程 {state.Plans.Count + 1}";
+            }
+
+            state.Plans.Add(plan);
+        }
+
+        PlanIdentityService.EnsurePlanIds(state.Plans);
+        state.CurrentPlanId = File.Exists(CurrentPlanIdFilePath) ? File.ReadAllText(CurrentPlanIdFilePath).Trim() : null;
+        state.CurrentPlanId = ResolveCurrentPlanId(state);
+        state.CurrentPlanName = state.Plans.FirstOrDefault(plan => string.Equals(plan.Id, state.CurrentPlanId, StringComparison.Ordinal))?.Name;
+        return state;
+    }
+
+    private static string GetPlanFilePath(string planId)
+    {
+        return Path.Combine(StoreDirectory, $"{planId}{FlowPlanFileService.Extension}");
+    }
+
+    private static string GetMetadataFilePath(string planId)
+    {
+        return Path.Combine(StoreDirectory, $"{planId}{MetadataExtension}");
+    }
+
+    private static string SerializeMetadata(AutomationPlan plan)
+    {
+        return $"screenshot:{EscapeMetadataValue(plan.ScreenshotImagePath)}{Environment.NewLine}"
+            + $"mode:{EscapeMetadataValue(string.IsNullOrWhiteSpace(plan.Mode) ? "easy" : plan.Mode)}{Environment.NewLine}";
+    }
+
+    private static void ApplyMetadata(AutomationPlan plan, string metadataPath)
+    {
+        if (!File.Exists(metadataPath))
+        {
+            return;
+        }
+
+        foreach (var rawLine in File.ReadAllLines(metadataPath))
+        {
+            var line = rawLine.Trim();
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                continue;
+            }
+
+            var separatorIndex = line.IndexOf(':');
+            if (separatorIndex <= 0)
+            {
+                continue;
+            }
+
+            var key = line[..separatorIndex].Trim();
+            var value = UnescapeMetadataValue(line[(separatorIndex + 1)..].Trim());
+            if (string.Equals(key, "screenshot", StringComparison.OrdinalIgnoreCase))
+            {
+                plan.ScreenshotImagePath = value;
+                continue;
+            }
+
+            if (string.Equals(key, "mode", StringComparison.OrdinalIgnoreCase))
+            {
+                plan.Mode = string.IsNullOrWhiteSpace(value) ? "easy" : value;
+            }
+        }
+    }
+
+    private static string EscapeMetadataValue(string value)
+    {
+        return (value ?? string.Empty).Replace("\\", "\\\\", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal);
+    }
+
+    private static string UnescapeMetadataValue(string value)
+    {
+        return (value ?? string.Empty).Replace("\\n", "\n", StringComparison.Ordinal).Replace("\\\\", "\\", StringComparison.Ordinal);
     }
 }

@@ -55,6 +55,11 @@
                                 Toggled="OnServerSwitchToggled"
                                 VerticalOptions="Center" />
                     </Grid>
+
+                          <Label Text="提示：如果希望 Web 编辑在切到后台后还能持续访问，请在系统电池/电源管理里把 FlowBot 设置为“无限制”“不优化”或类似的后台保活模式。否则应用切到后台，远程编辑服务可能会被系统回收。"
+                              FontSize="12"
+                              LineBreakMode="WordWrap"
+                              TextColor="{AppThemeBinding Light=#9A3412, Dark=#FDBA74}" />
                 </VerticalStackLayout>
             </Border>
 

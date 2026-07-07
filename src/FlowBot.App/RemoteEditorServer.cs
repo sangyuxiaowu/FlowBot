@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Text.Encodings.Web;
 using System.Text;
 using System.Text.Json;
 using FlowBot.Core;
@@ -11,12 +12,20 @@ namespace FlowBot.App;
 public sealed class RemoteEditorServer : IDisposable
 {
     private const int PreferredPort = 8787;
+    private static readonly Dictionary<string, (string FileName, string ContentType)> StaticAssets = new(StringComparer.Ordinal)
+    {
+        ["/assets/remote-editor.css"] = ("remote-editor.css", "text/css; charset=utf-8"),
+        ["/assets/remote-editor-shared.js"] = ("remote-editor-shared.js", "text/javascript; charset=utf-8"),
+        ["/assets/remote-editor-render.js"] = ("remote-editor-render.js", "text/javascript; charset=utf-8"),
+        ["/assets/remote-editor-main.js"] = ("remote-editor-main.js", "text/javascript; charset=utf-8")
+    };
 
     private static readonly Lazy<Task<string>> EditorHtml = new(ReadEditorHtmlAsync);
     private static readonly Lazy<Task<string>> ExecutionLogsHtml = new(ReadExecutionLogsHtmlAsync);
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
         WriteIndented = true
@@ -163,7 +172,7 @@ public sealed class RemoteEditorServer : IDisposable
                 stream ??= client.GetStream();
                 if (stream.CanWrite)
                 {
-                    await WriteJsonAsync(stream, 500, new ErrorResponse(ex.Message), CancellationToken.None);
+                    await WriteJsonAsync(stream, 500, CreateErrorResponse(ex), CancellationToken.None);
                 }
             }
             catch
@@ -270,6 +279,12 @@ public sealed class RemoteEditorServer : IDisposable
             return;
         }
 
+        if (method == "GET" && StaticAssets.TryGetValue(path, out var asset))
+        {
+            await WriteTextAsync(stream, 200, await ReadPackagedTextAsync(asset.FileName), asset.ContentType, cancellationToken);
+            return;
+        }
+
         if (method == "GET" && path == "/api/bootstrap")
         {
             var recognitionModes = CreateEnumOptions<TextRecognitionMode>(AutomationDisplayNames.ToDisplayName);
@@ -322,6 +337,23 @@ public sealed class RemoteEditorServer : IDisposable
             return;
         }
 
+        if (method == "POST" && path == "/api/plans/parse-exchange")
+        {
+            var parsed = FlowDslSerializer.Parse(body);
+            await WriteJsonAsync(stream, 200, new ParseExchangeResponse(
+                parsed.Plan,
+                parsed.FormattedSource,
+                new EasySubsetResponse(parsed.EasySubset.IsSupported, parsed.EasySubset.Reasons)), cancellationToken);
+            return;
+        }
+
+        if (method == "POST" && path == "/api/plans/render-exchange")
+        {
+            var renderedPlan = ReadJson<AutomationPlan>(body);
+            await WriteTextAsync(stream, 200, FlowPlanFileService.SerializePlanForExchange(renderedPlan), "text/plain; charset=utf-8", cancellationToken);
+            return;
+        }
+
         if (segments.Length >= 3 && segments[0] == "api" && segments[1] == "plans")
         {
             var planId = segments[2];
@@ -359,6 +391,13 @@ public sealed class RemoteEditorServer : IDisposable
             if (method == "POST" && segments.Length == 4 && segments[3] == "test-step")
             {
                 await WriteJsonAsync(stream, 200, await TestStepAsync(planId, ReadJson<AutomationStep>(body), cancellationToken), cancellationToken);
+                return;
+            }
+
+            if (method == "GET" && segments.Length == 4 && segments[3] == "exchange")
+            {
+                var plan = FindPlan(planId) ?? throw new InvalidOperationException("流程不存在。");
+                await WriteTextAsync(stream, 200, FlowPlanFileService.SerializePlanForExchange(plan), "text/plain; charset=utf-8", cancellationToken);
                 return;
             }
         }
@@ -699,6 +738,13 @@ public sealed class RemoteEditorServer : IDisposable
         return value ?? throw new InvalidOperationException("请求内容解析失败。");
     }
 
+    private static ErrorResponse CreateErrorResponse(Exception ex)
+    {
+        return ex is FlowDslDiagnosticException diagnostic
+            ? new ErrorResponse(diagnostic.Message, diagnostic.Line, diagnostic.Column)
+            : new ErrorResponse(ex.Message);
+    }
+
     private static async Task WriteJsonAsync(Stream stream, int statusCode, object body, CancellationToken cancellationToken)
     {
         var json = JsonSerializer.Serialize(body, JsonOptions);
@@ -791,7 +837,11 @@ public sealed class RemoteEditorServer : IDisposable
         _stopSource?.Dispose();
     }
 
-    private sealed record ErrorResponse(string Message);
+    private sealed record ErrorResponse(string Message, int? Line = null, int? Column = null);
+
+    private sealed record EasySubsetResponse(bool IsSupported, IReadOnlyList<string> Reasons);
+
+    private sealed record ParseExchangeResponse(AutomationPlan Plan, string FormattedSource, EasySubsetResponse EasySubset);
 
     private sealed record HttpRequest(string Method, string Target, string Body);
 

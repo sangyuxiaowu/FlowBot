@@ -309,6 +309,10 @@ public sealed class AutomationPlan
 
     public string Description { get; set; } = string.Empty;
 
+    public string Mode { get; set; } = "easy";
+
+    public string SourceText { get; set; } = string.Empty;
+
     public string ScreenshotImagePath { get; set; } = string.Empty;
 
     public List<AutomationStep> Steps { get; set; } = [];

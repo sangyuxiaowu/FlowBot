@@ -19,17 +19,22 @@ public static class FlowPlanFileService
 
     public static string SerializePlanForExchange(AutomationPlan plan)
     {
-        var exported = AutomationPlanSerializer.Deserialize(AutomationPlanSerializer.Serialize(plan));
+        var exported = FlowDslSerializer.Clone(plan);
         exported.Id = string.Empty;
-        return AutomationPlanSerializer.Serialize(exported);
+        return FlowDslSerializer.Serialize(exported, exported.Mode);
     }
 
     public static AutomationPlan DeserializePlan(string content)
     {
-        var plan = AutomationPlanSerializer.Deserialize(content);
+        var plan = FlowDslSerializer.Deserialize(content);
         if (string.IsNullOrWhiteSpace(plan.Name))
         {
             plan.Name = "导入流程";
+        }
+
+        if (string.IsNullOrWhiteSpace(plan.Mode))
+        {
+            plan.Mode = "easy";
         }
 
         return plan;

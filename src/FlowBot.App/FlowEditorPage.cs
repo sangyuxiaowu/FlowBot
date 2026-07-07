@@ -27,6 +27,7 @@ public partial class FlowEditorPage : ContentPage
     private BranchTarget _activeBranchTarget = BranchTarget.Matched;
     private string? _planId;
     private bool _isApplyingCurrentPlan;
+    private bool _isAdvancedMode;
 
     public FlowEditorPage()
     {
@@ -115,20 +116,25 @@ public partial class FlowEditorPage : ContentPage
             _flowMetaLabel.Text = "返回首页后重新选择流程。";
             _flowDescriptionEditor.Text = string.Empty;
             _screenshotImageLabel.Text = "未设置测试截图";
+            _advancedSourceEditor.Text = string.Empty;
             _isApplyingCurrentPlan = false;
             _stepCollectionView.ItemsSource = null;
             _selectedBranchOwnerIndex = -1;
             _selectedLoopOwnerIndex = -1;
             RefreshBranchList();
             RefreshLoopList();
+            RefreshEditorModeUi();
             return;
         }
 
+        EnsurePlanSourceText(_currentPlan);
+        _isAdvancedMode = string.Equals(_currentPlan.Mode, "advanced", StringComparison.OrdinalIgnoreCase);
         Title = _currentPlan.Name;
         _isApplyingCurrentPlan = true;
         _flowNameLabel.Text = _currentPlan.Name;
         _flowMetaLabel.Text = $"共 {_currentPlan.Steps.Count} 个步骤，编辑后会自动保存。";
         _flowDescriptionEditor.Text = _currentPlan.Description;
+        _advancedSourceEditor.Text = _currentPlan.SourceText;
         UpdateScreenshotImageLabel();
         _isApplyingCurrentPlan = false;
         RefreshStepList();
@@ -137,7 +143,28 @@ public partial class FlowEditorPage : ContentPage
         _selectedLoopOwnerIndex = -1;
         RefreshBranchList();
         RefreshLoopList();
+        RefreshEditorModeUi();
         _statusLabel.Text = "可直接编辑步骤，也可单独高亮区域、点击位置和滑动路径。";
+    }
+
+    private void RefreshEditorModeUi()
+    {
+        _easyScrollView.IsVisible = !_isAdvancedMode;
+        _advancedEditorPanel.IsVisible = _isAdvancedMode;
+        _toggleEditorModeMenuLabel.Text = _isAdvancedMode ? "切回普通模式" : "切换高级模式";
+    }
+
+    private static void EnsurePlanSourceText(AutomationPlan plan)
+    {
+        if (string.IsNullOrWhiteSpace(plan.SourceText))
+        {
+            plan.SourceText = FlowDslSerializer.Serialize(plan, string.IsNullOrWhiteSpace(plan.Mode) ? "easy" : plan.Mode);
+        }
+
+        if (string.IsNullOrWhiteSpace(plan.Mode))
+        {
+            plan.Mode = "easy";
+        }
     }
 
     private async Task PreviewRegionAsync()
@@ -266,6 +293,27 @@ public partial class FlowEditorPage : ContentPage
         await DeleteCurrentFlowAsync();
     }
 
+    private async void OnToggleEditorModeMenuTapped(object? sender, TappedEventArgs e)
+    {
+        HideFlowMenu();
+        await ToggleEditorModeAsync();
+    }
+
+    private async void OnSaveAdvancedDslClicked(object? sender, EventArgs e) => await SaveAdvancedDslAsync();
+
+    private async void OnFormatAdvancedDslClicked(object? sender, EventArgs e) => await FormatAdvancedDslAsync();
+
+    private void OnReloadAdvancedDslClicked(object? sender, EventArgs e)
+    {
+        if (_currentPlan is null)
+        {
+            return;
+        }
+
+        _advancedSourceEditor.Text = _currentPlan.SourceText;
+        _statusLabel.Text = "已重新载入当前保存的 DSL 源码。";
+    }
+
     private async void OnAddStepClicked(object? sender, EventArgs e) => await AddStepAsync();
 
     private async void OnUpdateStepClicked(object? sender, EventArgs e) => await UpdateStepAsync();
@@ -280,13 +328,135 @@ public partial class FlowEditorPage : ContentPage
 
     private void OnFlowDescriptionChanged(object? sender, TextChangedEventArgs e)
     {
-        if (_isApplyingCurrentPlan || _currentPlan is null)
+        if (_isApplyingCurrentPlan || _currentPlan is null || _isAdvancedMode)
         {
             return;
         }
 
         _currentPlan.Description = e.NewTextValue ?? string.Empty;
         SavePlans();
+    }
+
+    private async Task ToggleEditorModeAsync()
+    {
+        if (_currentPlan is null)
+        {
+            return;
+        }
+
+        if (!_isAdvancedMode)
+        {
+            EnsurePlanSourceText(_currentPlan);
+            _currentPlan.Mode = "advanced";
+            _isAdvancedMode = true;
+            _advancedSourceEditor.Text = _currentPlan.SourceText;
+            SavePlans(_defaultPlanId);
+            RefreshEditorModeUi();
+            _statusLabel.Text = "已切换到高级模式，可直接编辑 DSL。";
+            return;
+        }
+
+        var confirm = await DisplayAlertAsync("切回普通模式", "切回普通模式会按当前 DSL 重新编译并规范化源码。继续？", "切回", "取消");
+        if (!confirm)
+        {
+            return;
+        }
+
+        var source = _advancedSourceEditor.Text ?? string.Empty;
+        var compiled = CompileSourceIntoCurrentPlan(source, "easy");
+        _currentPlan = compiled;
+        ReplaceCurrentPlan(compiled);
+        _isAdvancedMode = false;
+        SavePlans(_defaultPlanId);
+        ApplyCurrentPlanToUi();
+        _statusLabel.Text = "已切回普通模式。";
+    }
+
+    private async Task SaveAdvancedDslAsync()
+    {
+        if (_currentPlan is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var compiled = CompileSourceIntoCurrentPlan(_advancedSourceEditor.Text ?? string.Empty, "advanced");
+            _currentPlan = compiled;
+            ReplaceCurrentPlan(compiled);
+            SavePlans(_defaultPlanId);
+            _advancedSourceEditor.Text = compiled.SourceText;
+            _statusLabel.Text = "高级 DSL 已保存并完成编译。";
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlertAsync("DSL 编译失败", ex.Message, "确定");
+        }
+    }
+
+    private async Task FormatAdvancedDslAsync()
+    {
+        if (_currentPlan is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _advancedSourceEditor.Text = FlowDslSerializer.Format(_advancedSourceEditor.Text ?? string.Empty);
+            _statusLabel.Text = "DSL 已格式化。";
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlertAsync("DSL 格式化失败", ex.Message, "确定");
+        }
+    }
+
+    private AutomationPlan CompileSourceIntoCurrentPlan(string source, string targetMode)
+    {
+        if (_currentPlan is null)
+        {
+            throw new InvalidOperationException("当前没有可编辑流程。");
+        }
+
+        var parsed = FlowDslSerializer.Parse(source);
+        if (targetMode == "easy" && !parsed.EasySubset.IsSupported)
+        {
+            throw new InvalidOperationException(BuildEasySubsetError(parsed.EasySubset));
+        }
+
+        var compiled = parsed.Plan;
+        compiled.Id = _currentPlan.Id;
+        compiled.ScreenshotImagePath = _currentPlan.ScreenshotImagePath;
+        compiled.Mode = targetMode;
+        compiled.SourceText = targetMode == "advanced"
+            ? parsed.FormattedSource
+            : string.Empty;
+        if (targetMode == "easy")
+        {
+            compiled.SourceText = FlowDslSerializer.Serialize(compiled, "easy");
+        }
+
+        return compiled;
+    }
+
+    private static string BuildEasySubsetError(FlowDslEasySubsetAnalysis analysis)
+    {
+        if (analysis.Reasons.Count == 0)
+        {
+            return "当前 DSL 不能切回普通模式。";
+        }
+
+        return "当前 DSL 不属于 Easy 可回编子集：\n- " + string.Join("\n- ", analysis.Reasons);
+    }
+
+    private void ReplaceCurrentPlan(AutomationPlan plan)
+    {
+        var index = _plans.FindIndex(item => string.Equals(item.Id, plan.Id, StringComparison.Ordinal));
+        if (index >= 0)
+        {
+            _plans[index] = plan;
+        }
     }
 
     private async Task SelectScreenshotAsync()
@@ -620,7 +790,7 @@ public partial class FlowEditorPage : ContentPage
         }
 
         var copyName = CreateUniquePlanName($"{_currentPlan.Name} 副本");
-        var copy = AutomationPlanSerializer.Deserialize(AutomationPlanSerializer.Serialize(_currentPlan));
+        var copy = FlowDslSerializer.Clone(_currentPlan);
         copy.Id = PlanIdentityService.CreateUniquePlanId(_plans);
         copy.Name = copyName;
         copy.ScreenshotImagePath = string.Empty;
@@ -642,8 +812,8 @@ public partial class FlowEditorPage : ContentPage
         try
         {
             var fileName = FlowPlanFileService.CreateExportFileName(_currentPlan.Name);
-            var json = FlowPlanFileService.SerializePlanForExchange(_currentPlan);
-            FlowPlanFileService.WriteTextToDownloads(fileName, json);
+            var dsl = FlowPlanFileService.SerializePlanForExchange(_currentPlan);
+            FlowPlanFileService.WriteTextToDownloads(fileName, dsl);
             await DisplayAlertAsync("导出完成", $"已导出到 Download 目录：{fileName}", "确定");
         }
         catch (Exception ex)

@@ -212,7 +212,7 @@ public partial class MainPage : ContentPage
             return;
         }
 
-        var newPlan = new AutomationPlan { Id = PlanIdentityService.CreateUniquePlanId(_plans), Name = flowName };
+        var newPlan = new AutomationPlan { Id = PlanIdentityService.CreateUniquePlanId(_plans), Name = flowName, Mode = "easy" };
         _plans.Add(newPlan);
         _currentPlan = newPlan;
         SavePlans();
@@ -380,7 +380,7 @@ public partial class MainPage : ContentPage
 
         try
         {
-            var plan = AutomationPlanSerializer.Deserialize(AutomationPlanSerializer.Serialize(selectedPlan));
+            var plan = FlowDslSerializer.Clone(selectedPlan);
             var result = await _runner.RunAsync(plan, _runtime);
             ExecutionLogStore.Append(plan.Name, result);
             RefreshNotification();

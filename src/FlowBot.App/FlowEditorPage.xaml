@@ -80,7 +80,7 @@
     </ContentPage.Resources>
 
     <Grid>
-        <ScrollView>
+        <ScrollView x:Name="_easyScrollView">
             <VerticalStackLayout Padding="20,18,20,28" Spacing="16">
             <Border Style="{StaticResource EditorSectionStyle}">
                 <VerticalStackLayout Spacing="12">
@@ -591,6 +591,52 @@
             </VerticalStackLayout>
         </ScrollView>
 
+        <Grid x:Name="_advancedEditorPanel"
+              IsVisible="False"
+              Margin="20,18,20,28"
+              RowDefinitions="*,Auto"
+              RowSpacing="12">
+            <ScrollView Grid.Row="0">
+                <Border Padding="18"
+                        BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource CardBackgroundDark}}"
+                        Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 22">
+                    <VerticalStackLayout Spacing="12">
+                        <Label Text="Advanced DSL"
+                               FontSize="20"
+                               FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                        <Label Text="当前为高级模式。这里只编辑 DSL 源码；切回普通模式时会按当前源码重新编译流程。"
+                               FontSize="13"
+                               LineBreakMode="WordWrap"
+                               TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                        <Editor x:Name="_advancedSourceEditor"
+                                AutoSize="TextChanges"
+                                MinimumHeightRequest="560"
+                                FontFamily="Consolas"
+                                BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource PageBackgroundDark}}"
+                                TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                                Placeholder="在高级模式下编辑 DSL 源码"
+                                PlaceholderColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                    </VerticalStackLayout>
+                </Border>
+            </ScrollView>
+                <Grid Grid.Row="1" ColumnDefinitions="*,*,*" ColumnSpacing="10">
+                <Button Text="保存 DSL"
+                        Style="{StaticResource EditorPrimaryButtonStyle}"
+                        Clicked="OnSaveAdvancedDslClicked" />
+                <Button Grid.Column="1"
+                    Text="格式化 DSL"
+                    Style="{StaticResource EditorSecondaryButtonStyle}"
+                    Clicked="OnFormatAdvancedDslClicked" />
+                <Button Grid.Column="2"
+                        Text="重新载入源码"
+                        Style="{StaticResource EditorSecondaryButtonStyle}"
+                        Clicked="OnReloadAdvancedDslClicked" />
+            </Grid>
+        </Grid>
+
         <BoxView x:Name="_flowMenuDismissLayer"
                  IsVisible="False"
                  Color="Transparent"
@@ -661,6 +707,23 @@
                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
                     <Label Grid.Column="1"
                            Text="设为默认"
+                           FontSize="15"
+                           VerticalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                </Grid>
+
+                <Grid HeightRequest="44" Padding="10,0" ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnToggleEditorModeMenuTapped" />
+                    </Grid.GestureRecognizers>
+                    <Label Text="&#xe644;"
+                           FontFamily="IconFont"
+                           FontSize="20"
+                           VerticalTextAlignment="Center"
+                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                    <Label x:Name="_toggleEditorModeMenuLabel"
+                           Grid.Column="1"
+                           Text="切换高级模式"
                            FontSize="15"
                            VerticalTextAlignment="Center"
                            TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
