@@ -819,6 +819,11 @@ public sealed class RemoteEditorServer : IDisposable
             return false;
         }
 
+        if (path == "/api" || path.StartsWith("/api/", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
         var trimmed = path.TrimStart('/');
         if (string.IsNullOrWhiteSpace(trimmed))
         {
