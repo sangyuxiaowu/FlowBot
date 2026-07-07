@@ -66,3 +66,31 @@ python script/test_ppocr_rec.py script/test.png --model script/PP-OCRv6_small_de
 - `--det-thresh`：前景阈值
 - `--det-min-area`：最小连通域面积
 - `--det-unclip-ratio`：轮廓外扩比例，效果类似 PaddleOCR 的 unclip
+
+# 外部远程编辑代理
+
+如果你希望在电脑上直接改远程编辑页，而不每次都重新打包 APK，可以启动本地代理服务：
+
+```powershell
+python script/remote_editor_proxy.py --upstream http://192.168.31.9:8787
+```
+
+常用参数：
+
+- `--upstream`：必填，手机端 FlowBot 远程服务地址
+- `--host`：本地监听地址，默认 `127.0.0.1`
+- `--port`：本地监听端口，默认 `8790`
+- `--editor-root`：本地外部页面目录，默认 `src/FlowBot.App/Resources/Raw`
+
+启动后，用浏览器打开本地地址，例如：
+
+```powershell
+http://127.0.0.1:8790/
+```
+
+说明：
+
+- 页面、CSS、JS 都从电脑本地读取，改完刷新浏览器即可生效
+- `/api/*`、`/logs.html` 和日志图片请求会自动转发到 `--upstream`
+- 这样可以单独迭代外部编辑器，而不需要为页面改动重新打包 APK
+
