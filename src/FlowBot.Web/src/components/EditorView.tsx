@@ -46,6 +46,10 @@ import {
   describePath 
 } from '../utils/pathHelper';
 
+import CustomModal from './CustomModal';
+import AccessibilityTreePanel from './AccessibilityTreePanel';
+import StepTree from './StepTree';
+
 interface EditorViewProps {
   onNavigateToLogs: () => void;
   onShowMessage: (text: string) => void;
@@ -100,6 +104,75 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
   const [currentPlanId, setCurrentPlanId] = useState<string>('');
   const [currentPlan, setCurrentPlan] = useState<Plan | null>(null);
   const [selectedRef, setSelectedRef] = useState<{ listPath: string; index: number } | null>(null);
+  
+  // Custom modal dialog states & promise wrappers
+  const [modalInput, setModalInput] = useState('');
+  const [customModal, setCustomModal] = useState<{
+    isOpen: boolean;
+    type: 'alert' | 'confirm' | 'prompt';
+    title: string;
+    message: string | string[];
+    placeholder?: string;
+    defaultValue?: string;
+    onConfirm: (val: string) => void;
+    onCancel?: () => void;
+  } | null>(null);
+
+  const showCustomAlert = (title: string, message: string | string[]): Promise<void> => {
+    return new Promise((resolve) => {
+      setCustomModal({
+        isOpen: true,
+        type: 'alert',
+        title,
+        message,
+        onConfirm: () => {
+          setCustomModal(null);
+          resolve();
+        },
+      });
+    });
+  };
+
+  const showCustomConfirm = (title: string, message: string): Promise<boolean> => {
+    return new Promise((resolve) => {
+      setCustomModal({
+        isOpen: true,
+        type: 'confirm',
+        title,
+        message,
+        onConfirm: () => {
+          setCustomModal(null);
+          resolve(true);
+        },
+        onCancel: () => {
+          setCustomModal(null);
+          resolve(false);
+        }
+      });
+    });
+  };
+
+  const showCustomPrompt = (title: string, defaultValue = '', placeholder = ''): Promise<string | null> => {
+    setModalInput(defaultValue);
+    return new Promise((resolve) => {
+      setCustomModal({
+        isOpen: true,
+        type: 'prompt',
+        title,
+        message: '',
+        defaultValue,
+        placeholder,
+        onConfirm: (val) => {
+          setCustomModal(null);
+          resolve(val);
+        },
+        onCancel: () => {
+          setCustomModal(null);
+          resolve(null);
+        }
+      });
+    });
+  };
   
   // Advanced Editor Text Value
   const [dslSource, setDslSource] = useState<string>('');
@@ -242,7 +315,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
   };
 
   const handleCreatePlan = async () => {
-    const name = prompt('请输入新流程名称:');
+    const name = await showCustomPrompt('新建流程', '', '请输入新流程名称');
     if (!name || !name.trim()) return;
     
     setLoading(true);
@@ -355,7 +428,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
         const parsed = await apiService.parseExchange(dslSource);
         if (parsed.easySubset && !parsed.easySubset.isSupported) {
           const reasons = parsed.easySubset.reasons || [];
-          alert(`当前 DSL 无法直接转换回普通可视化编辑：\n- ${reasons.join('\n- ')}`);
+          await showCustomAlert('当前 DSL 无法直接转换回普通可视化编辑', reasons);
           setLoading(false);
           return;
         }
@@ -758,9 +831,10 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
     onShowMessage(`已成功在 ${branchName === 'whenMatched' ? '命中' : branchName === 'whenNotMatched' ? '未命中' : '循环'} 分支下添加步骤`);
   };
 
-  const handleDeleteStep = () => {
+  const handleDeleteStep = async () => {
     if (!currentPlan || !selectedRef) return;
-    if (!confirm('确认删除当前步骤吗？')) return;
+    const confirmed = await showCustomConfirm('删除步骤', '确认删除当前步骤吗？');
+    if (!confirmed) return;
 
     const updatedPlan = JSON.parse(JSON.stringify(currentPlan)) as Plan;
     const list = getListByPath(updatedPlan, selectedRef.listPath);
@@ -863,10 +937,11 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
     syncRawDsl(finalPlan);
   };
 
-  const handleDeleteOcrBranch = (branchIdx: number) => {
+  const handleDeleteOcrBranch = async (branchIdx: number) => {
     const step = getSelectedStep();
     if (!step || step.kind !== StepKind.OcrSwitch || !currentPlan || !selectedRef) return;
-    if (!confirm('确认删除此 OCR 文字判断分支吗？')) return;
+    const confirmed = await showCustomConfirm('删除 OCR 分支', '确认删除此 OCR 文字判断分支吗？');
+    if (!confirmed) return;
 
     const updatedPlan = JSON.parse(JSON.stringify(currentPlan)) as Plan;
     const list = getListByPath(updatedPlan, selectedRef.listPath);
@@ -1289,79 +1364,15 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
                     <div className="flex-1 overflow-auto bg-[#020617] relative p-4 flex items-start justify-center min-h-[300px] selection:bg-transparent select-none">
                       
                       {/* Split view accessibility Node Tree Visualizer pane */}
-                      {showNodeTree && accessibilityRoot && (
-                        <div className="absolute inset-y-0 left-0 w-80 bg-[#0f172a] border-r border-slate-800 flex flex-col z-20 shadow-lg">
-                          <div className="p-3 bg-[#0d1527] border-b border-slate-800 flex items-center justify-between shrink-0">
-                            <span className="text-xs font-bold text-slate-200">活动层级无障碍树</span>
-                            <button 
-                              onClick={() => setShowNodeTree(false)}
-                              className="p-1 hover:bg-slate-800 rounded text-slate-400 hover:text-slate-200"
-                            >
-                              <X className="h-4 w-4" />
-                            </button>
-                          </div>
-                          
-                          {/* Flat list list scrolling */}
-                          <div className="flex-1 overflow-y-auto p-3 space-y-3">
-                            <p className="text-[11px] text-slate-500 leading-relaxed mb-3 font-mono">
-                              点击任意无障碍属性节点，可以进行范围边界自动对齐/坐标对齐
-                            </p>
-
-                            <div className="space-y-3">
-                              {flatNodes.map((node, nIdx) => {
-                                const tag = node.text || node.contentDescription || node.resourceId || node.className || '页面布局';
-                                const bounds = node.bounds;
-                                return (
-                                  <div 
-                                    key={nIdx}
-                                    onMouseEnter={() => bounds && setActiveCanvasNode(node)}
-                                    onMouseLeave={() => setActiveCanvasNode(null)}
-                                    className="p-2 border border-slate-850 hover:border-slate-700 bg-slate-950/20 hover:bg-slate-900/30 rounded-xl text-xs transition"
-                                  >
-                                    <div className="font-extrabold text-slate-200 break-all mb-1">{tag}</div>
-                                    {node.className && (
-                                      <div className="text-[10px] text-slate-500 break-all font-mono">{node.className}</div>
-                                    )}
-                                    {bounds && (
-                                      <div className="flex flex-wrap gap-1 mt-2 text-[10px] font-medium text-slate-500 mb-2 font-mono">
-                                        <span>X: {bounds.left}</span>
-                                        <span>Y: {bounds.top}</span>
-                                        <span>W: {bounds.width}</span>
-                                        <span>H: {bounds.height}</span>
-                                      </div>
-                                    )}
-
-                                    {bounds && currentStep && (
-                                      <div className="flex items-center gap-1.5 mt-2 pt-2 border-t border-slate-850 flex-wrap">
-                                        <button
-                                          onClick={() => handleAutofillFromNode(node, 'region')}
-                                          className="px-1.5 py-0.5 bg-slate-800 border border-slate-750 hover:border-sky-500/40 hover:text-sky-400 text-[10px] font-bold rounded text-slate-300 cursor-pointer transition"
-                                        >
-                                          对齐边界
-                                        </button>
-                                        <button
-                                          onClick={() => handleAutofillFromNode(node, 'tap')}
-                                          className="px-1.5 py-0.5 bg-slate-800 border border-slate-750 hover:border-sky-500/40 hover:text-sky-400 text-[10px] font-bold rounded text-slate-300 cursor-pointer transition"
-                                        >
-                                          填充点击
-                                        </button>
-                                        {currentStep.kind === StepKind.FindTap && (
-                                          <button
-                                            onClick={() => handleAutofillFromNode(node, 'find')}
-                                            className="px-1.5 py-0.5 bg-slate-800 border border-slate-750 hover:border-sky-500/40 hover:text-sky-400 text-[10px] font-bold rounded text-slate-300 cursor-pointer transition"
-                                          >
-                                            对准特征
-                                          </button>
-                                        )}
-                                      </div>
-                                    )}
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        </div>
-                      )}
+                      <AccessibilityTreePanel
+                        showNodeTree={showNodeTree}
+                        setShowNodeTree={setShowNodeTree}
+                        accessibilityRoot={accessibilityRoot}
+                        flatNodes={flatNodes}
+                        currentStep={currentStep}
+                        setActiveCanvasNode={setActiveCanvasNode}
+                        handleAutofillFromNode={handleAutofillFromNode}
+                      />
 
                       {currentPlan.screenshotImagePath ? (
                         <div className="relative inline-block border-4 border-slate-800 shadow-2xl rounded-2xl overflow-hidden bg-slate-900/10">
@@ -1591,7 +1602,18 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
                     <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-950/20 select-none">
                       {/* Recursive Tree renderer root */}
                       <div className="space-y-4">
-                        {renderReactStepTree(currentPlan.steps || [], 'steps', '主干工作流')}
+                        <StepTree
+                          steps={currentPlan.steps || []}
+                          listPath="steps"
+                          titleLabel="主干工作流"
+                          selectedRef={selectedRef}
+                          setSelectedRef={setSelectedRef}
+                          handleDragStart={handleDragStart}
+                          handleDrop={handleDrop}
+                          handleDragOver={handleDragOver}
+                          handleAddChildStep={handleAddChildStep}
+                          bootstrap={bootstrap}
+                        />
                       </div>
                     </div>
                   </div>
@@ -2217,171 +2239,13 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
           </div>
         </aside>
       )}
+
+      {/* Custom Modal Dialog Overlay */}
+      <CustomModal
+        customModal={customModal}
+        modalInput={modalInput}
+        setModalInput={setModalInput}
+      />
     </div>
   );
-
-  // Helper custom step detail text lines
-  function getStepSummaryLabel(step: Step): string {
-    if (step.kind === StepKind.Tap) {
-      return step.useLastOcrMatchPoint 
-        ? '点击上次 OCR 命中的锚定点' 
-        : `点击坐标: (${step.x || 0}, ${step.y || 0})`;
-    }
-    if (step.kind === StepKind.Swipe) {
-      return `滑动: (${step.startX || 0},${step.startY || 0}) -> (${step.endX || 0},${step.endY || 0})`;
-    }
-    if (step.kind === StepKind.Text || step.kind === StepKind.Repeat) {
-      return `期望文本: "${step.expectedText || ''}" (${step.region?.left || 0},${step.region?.top || 0},${step.region?.width || 0},${step.region?.height || 0})`;
-    }
-    if (step.kind === StepKind.FindTap) {
-      return `页面无障碍查找: "${step.findText || '任何文本'}" / ${step.findClassName || '任何类'}`;
-    }
-    if (step.kind === StepKind.OcrSwitch) {
-      return `智能多分支匹配 (${(step.ocrBranches || []).length} 规则, 阈值 ${step.overlapThresholdPercent || 70}%)`;
-    }
-    return `延时延迟时间: ${step.durationMilliseconds || 300} ms`;
-  }
-
-  // Recursive visualization elements renderer
-  function renderReactStepTree(steps: Step[], listPath: string, titleLabel: string): React.ReactNode {
-    return (
-      <div className="space-y-1">
-        <div className="text-[10px] font-black text-slate-500 tracking-wider uppercase px-1 py-1 flex items-center justify-between font-mono">
-          <span>{titleLabel}</span>
-          <span className="text-[9px] bg-slate-900 text-slate-400 font-bold px-1.5 py-0.5 rounded-full font-mono">
-            {steps.length} 步
-          </span>
-        </div>
-        
-        <div 
-          onDragOver={handleDragOver}
-          className="space-y-2.5 pl-2 border-l-2 border-slate-850 ml-1.5"
-        >
-          {steps.map((step, idx) => {
-            const refStr = `${listPath}|${idx}`;
-            const isActive = selectedRef && selectedRef.listPath === listPath && selectedRef.index === idx;
-            
-            // Recurse nesting layers triggers
-            let nestedTrees: React.ReactNode[] = [];
-            
-            if (step.kind === StepKind.Text) {
-              nestedTrees.push(renderReactStepTree(step.whenMatched || [], `${listPath}.${idx}.whenMatched`, '命中分支 (MATCHED)'));
-              nestedTrees.push(renderReactStepTree(step.whenNotMatched || [], `${listPath}.${idx}.whenNotMatched`, '未命中分支 (MISSED)'));
-            } else if (step.kind === StepKind.Repeat) {
-              nestedTrees.push(renderReactStepTree(step.loopSteps || [], `${listPath}.${idx}.loopSteps`, '循环体步骤 (LOOP)'));
-            } else if (step.kind === StepKind.OcrSwitch) {
-              (step.ocrBranches || []).forEach((branch, bIdx) => {
-                nestedTrees.push(renderReactStepTree(branch.steps || [], `${listPath}.${idx}.ocrBranches.${bIdx}.steps`, `分支: ${branch.name || bIdx + 1}`));
-              });
-              nestedTrees.push(renderReactStepTree(step.defaultSteps || [], `${listPath}.${idx}.defaultSteps`, 'OCR 缺省分支 (DEFAULT)'));
-            }
-
-            // Quick lookup of steps display labels
-            const getTypeName = (k: number) => {
-              if (k === StepKind.Tap && step.useLastOcrMatchPoint) return '点击命中';
-              return bootstrap?.stepKinds.find(x => x.value === k)?.display || '未知类型';
-            };
-
-            return (
-              <div key={idx} className="space-y-2">
-                {/* Step card element draggable */}
-                <div
-                  draggable
-                  onDragStart={(e) => handleDragStart(e, refStr)}
-                  onDrop={(e) => handleDrop(e, refStr)}
-                  onDragOver={handleDragOver}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setSelectedRef({ listPath, index: idx });
-                  }}
-                  className={`
-                    p-3 rounded-xl border select-none transition-all duration-200 cursor-pointer text-xs
-                    ${isActive 
-                      ? 'bg-sky-950/40 border-sky-500/40 text-sky-400 shadow-md ring-1 ring-sky-500/15' 
-                      : 'bg-slate-900/50 border-slate-850 hover:border-slate-750 text-slate-400 hover:text-slate-200 shadow-sm'
-                    }
-                  `}
-                >
-                  <div className="flex justify-between items-center gap-2 mb-1.5 font-sans">
-                    <span className="font-extrabold tracking-tight truncate flex items-center gap-1">
-                      <span className="text-[10px] text-slate-400 font-bold bg-slate-950 rounded w-4 h-4 inline-flex items-center justify-center font-mono">
-                        {idx + 1}
-                      </span>
-                      {step.name || '未命名步骤'}
-                    </span>
-                    <span className="text-[10px] font-extrabold text-slate-400 bg-slate-950 px-1.5 py-0.5 rounded font-mono">
-                      {getTypeName(step.kind)}
-                    </span>
-                  </div>
-
-                  <p className="text-[11px] text-slate-500 font-medium truncate mb-2 leading-none font-sans">
-                    {getStepSummaryLabel(step)}
-                  </p>
-
-                  {/* Inline nested creation action overlays */}
-                  {partsDepth(listPath) < 3 && (
-                    <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-slate-850">
-                      {step.kind === StepKind.Text && (
-                        <>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleAddChildStep(listPath, idx, 'whenMatched'); }}
-                            className="inline-flex items-center gap-0.5 px-2 py-0.5 border border-slate-800 bg-[#0d1527] hover:bg-slate-900 text-[10px] font-bold rounded-md text-slate-400 hover:text-slate-200 transition cursor-pointer"
-                          >
-                            <Plus className="h-3 w-3" />
-                            命中
-                          </button>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleAddChildStep(listPath, idx, 'whenNotMatched'); }}
-                            className="inline-flex items-center gap-0.5 px-2 py-0.5 border border-slate-800 bg-[#0d1527] hover:bg-slate-900 text-[10px] font-bold rounded-md text-slate-400 hover:text-slate-200 transition cursor-pointer"
-                          >
-                            <Plus className="h-3 w-3" />
-                            未命中
-                          </button>
-                        </>
-                      )}
-                      {step.kind === StepKind.Repeat && (
-                        <button
-                          onClick={(e) => { e.stopPropagation(); handleAddChildStep(listPath, idx, 'loopSteps'); }}
-                          className="inline-flex items-center gap-0.5 px-2 py-0.5 border border-slate-800 bg-[#0d1527] hover:bg-slate-900 text-[10px] font-bold rounded-md text-slate-400 hover:text-slate-200 transition cursor-pointer"
-                        >
-                          <Plus className="h-3 w-3" />
-                          循环体
-                        </button>
-                      )}
-                      {step.kind === StepKind.OcrSwitch && (
-                        <button
-                          onClick={(e) => { e.stopPropagation(); handleAddChildStep(listPath, idx, 'defaultSteps'); }}
-                          className="inline-flex items-center gap-0.5 px-2 py-0.5 border border-slate-800 bg-[#0d1527] hover:bg-slate-900 text-[10px] font-bold rounded-md text-slate-400 hover:text-slate-200 transition cursor-pointer"
-                        >
-                          <Plus className="h-3 w-3" />
-                          默认分支
-                        </button>
-                      )}
-                    </div>
-                  )}
-                </div>
-
-                {/* Sub nesting branches */}
-                {nestedTrees.length > 0 && (
-                  <div className="space-y-3 pl-3">
-                    {nestedTrees}
-                  </div>
-                )}
-              </div>
-            );
-          })}
-          {steps.length === 0 && (
-            <div className="text-center p-3.5 bg-slate-950/10 rounded-xl text-slate-500 text-xs border border-dashed border-slate-850 font-mono">
-              暂无分支步骤
-            </div>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // Calculate nested levels depth parts
-  function partsDepth(path: string): number {
-    return path.split('.').filter(p => ['whenMatched', 'whenNotMatched', 'loopSteps', 'defaultSteps', 'steps'].includes(p)).length + 1;
-  }
 }
