@@ -43,11 +43,6 @@ export default function LogsView({ onBack, onShowMessage }: LogsViewProps) {
       setLogs(data.logs || []);
       setMaxEntries(data.maxEntries || 0);
       
-      // Auto-expand the first log by default if exists
-      if (data.logs && data.logs.length > 0) {
-        setExpandedLogs(prev => ({ [data.logs[0].id]: true, ...prev }));
-      }
-      
       if (silent) {
         onShowMessage('日志已刷新');
       }
@@ -87,10 +82,10 @@ export default function LogsView({ onBack, onShowMessage }: LogsViewProps) {
   };
 
   return (
-    <div className="min-h-screen bg-[#020617] text-slate-200 selection:bg-sky-500/20 selection:text-sky-300 font-sans">
-      <div className="max-w-6xl mx-auto px-4 py-8 sm:px-6 lg:px-8">
+    <div className="h-screen bg-[#020617] text-slate-200 selection:bg-sky-500/20 selection:text-sky-300 font-sans flex flex-col overflow-hidden">
+      <div className="max-w-6xl w-full mx-auto px-4 py-6 sm:px-6 lg:px-8 flex-1 flex flex-col overflow-hidden">
         {/* Header Hero Section */}
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 mb-8 border-b border-slate-800 pb-6">
+        <div className="shrink-0 flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4 border-b border-slate-800 pb-4">
           <div>
             <h1 className="text-3xl font-extrabold text-slate-100 tracking-tight flex items-center gap-2">
               <TrendingUp className="text-sky-400 h-8 w-8" />
@@ -121,7 +116,7 @@ export default function LogsView({ onBack, onShowMessage }: LogsViewProps) {
         </div>
 
         {/* Metric Cards Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+        <div className="shrink-0 grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
           <div className="bento-card">
             <span className="text-xs font-semibold text-slate-400 uppercase tracking-widest block mb-2">日志条数</span>
             <div className="flex items-baseline gap-2 mt-auto">
@@ -160,7 +155,7 @@ export default function LogsView({ onBack, onShowMessage }: LogsViewProps) {
         </div>
 
         {/* Filter Toolbar */}
-        <div className="flex items-center justify-between gap-4 mb-6">
+        <div className="shrink-0 flex items-center justify-between gap-4 mb-4">
           <div className="flex p-1 bg-slate-900 border border-slate-800 rounded-xl max-w-xs">
             <button
               onClick={() => setFilter('all')}
@@ -197,7 +192,7 @@ export default function LogsView({ onBack, onShowMessage }: LogsViewProps) {
 
         {/* Status Error Box */}
         {error && (
-          <div className="bg-rose-950/20 border border-rose-500/30 rounded-2xl p-5 mb-8 flex items-start gap-3">
+          <div className="shrink-0 bg-rose-950/20 border border-rose-500/30 rounded-2xl p-4 mb-4 flex items-start gap-3">
             <XCircle className="text-rose-400 h-5 w-5 mt-0.5 shrink-0" />
             <div>
               <h3 className="font-bold text-rose-200">读取日志失败</h3>
@@ -212,8 +207,10 @@ export default function LogsView({ onBack, onShowMessage }: LogsViewProps) {
           </div>
         )}
 
-        {/* Empty State */}
-        {!loading && !error && filteredLogs.length === 0 && (
+        {/* Scrollable Container for main list / states */}
+        <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">
+          {/* Empty State */}
+          {!loading && !error && filteredLogs.length === 0 && (
           <div className="bg-slate-900 rounded-3xl border border-slate-800 p-12 text-center max-w-xl mx-auto shadow-sm">
             <div className="bg-slate-950 rounded-2xl h-14 w-14 flex items-center justify-center mx-auto mb-4 border border-slate-800">
               <Info className="text-slate-400 h-6 w-6" />
@@ -312,34 +309,36 @@ export default function LogsView({ onBack, onShowMessage }: LogsViewProps) {
                         animate={{ height: 'auto', opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
                         transition={{ duration: 0.2 }}
-                        className="overflow-hidden mt-4 border-t border-slate-850 pt-4"
+                        className="overflow-hidden mt-4 border-t border-slate-800 pt-4"
                       >
                         <h4 className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2 font-mono">执行痕迹明细</h4>
                         {log.details && log.details.length > 0 ? (
-                          <ol className="divide-y divide-slate-850 border border-slate-800 rounded-xl overflow-hidden bg-slate-950/40">
-                            {log.details.map((detail, idx) => (
-                              <li key={idx} className="flex items-start gap-3 p-3 text-xs leading-relaxed hover:bg-slate-900/40 transition-all font-mono">
-                                <span className="inline-flex items-center justify-center shrink-0 w-5 h-5 rounded bg-slate-800 text-[10px] font-bold text-sky-400">
-                                  {idx + 1}
-                                </span>
-                                <div className="flex-1 min-w-0 text-slate-300 mt-0.5">
-                                  {detail.text || ''}
-                                </div>
-                                {detail.imageUrl && (
-                                  <button
-                                    onClick={() => setModalImage({ 
-                                      url: detail.imageUrl!, 
-                                      title: detail.text || '识别区域截图' 
-                                    })}
-                                    className="p-1 text-sky-400 hover:text-sky-300 bg-sky-950/40 hover:bg-sky-900/40 border border-sky-800/50 rounded-lg shrink-0 transition-all cursor-pointer"
-                                    title="查看对应截图"
-                                  >
-                                    <ImageIcon className="h-4 w-4" />
-                                  </button>
-                                )}
-                              </li>
-                            ))}
-                          </ol>
+                          <div className="border border-slate-800 rounded-xl overflow-hidden bg-slate-950/40">
+                            <ol className="divide-y divide-slate-800 max-h-96 overflow-y-auto">
+                              {log.details.map((detail, idx) => (
+                                <li key={idx} className="flex items-start gap-3 p-3 text-xs leading-relaxed hover:bg-slate-900/40 transition-all font-mono">
+                                  <span className="inline-flex items-center justify-center shrink-0 w-5 h-5 rounded bg-slate-800 text-[10px] font-bold text-sky-400">
+                                    {idx + 1}
+                                  </span>
+                                  <div className="flex-1 min-w-0 text-slate-300 mt-0.5">
+                                    {detail.text || ''}
+                                  </div>
+                                  {detail.imageUrl && (
+                                    <button
+                                      onClick={() => setModalImage({ 
+                                        url: detail.imageUrl!, 
+                                        title: detail.text || '识别区域截图' 
+                                      })}
+                                      className="p-1 text-sky-400 hover:text-sky-300 bg-sky-950/40 hover:bg-sky-900/40 border border-sky-800/50 rounded-lg shrink-0 transition-all cursor-pointer"
+                                      title="查看对应截图"
+                                    >
+                                      <ImageIcon className="h-4 w-4" />
+                                    </button>
+                                  )}
+                                </li>
+                              ))}
+                            </ol>
+                          </div>
                         ) : (
                           <div className="text-xs text-slate-500 py-2">没有执行步骤明细。</div>
                         )}
@@ -351,6 +350,7 @@ export default function LogsView({ onBack, onShowMessage }: LogsViewProps) {
             })}
           </div>
         )}
+        </div>
       </div>
 
       {/* Screenshot viewer modal */}
