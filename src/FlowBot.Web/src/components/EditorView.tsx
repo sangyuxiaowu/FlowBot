@@ -49,6 +49,7 @@ import {
 import CustomModal from './CustomModal';
 import AccessibilityTreePanel from './AccessibilityTreePanel';
 import StepTree from './StepTree';
+import { DslCodeEditor } from './DslCodeEditor';
 
 interface EditorViewProps {
   onNavigateToLogs: () => void;
@@ -1646,11 +1647,10 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
                   </div>
 
                   <div className="flex-1 relative">
-                    <textarea
+                    <DslCodeEditor
                       value={dslSource}
-                      onChange={(e) => setDslSource(e.target.value)}
+                      onChange={setDslSource}
                       placeholder="# 编写 FlowBot 高级运行脚本..."
-                      className="absolute inset-0 w-full h-full p-5 font-mono text-xs bg-slate-950 text-slate-200 border-none resize-none focus:outline-none leading-relaxed"
                     />
                   </div>
                   
