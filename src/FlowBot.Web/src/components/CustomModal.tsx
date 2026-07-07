@@ -78,7 +78,7 @@ export default function CustomModal({ customModal, modalInput, setModalInput }: 
             {/* Body */}
             <div className="text-xs text-slate-400 leading-relaxed font-sans py-1">
               {Array.isArray(customModal.message) ? (
-                <div className="space-y-1.5 bg-slate-950/40 p-3 rounded-xl border border-slate-850">
+                <div className="space-y-1.5 bg-slate-950/40 p-3 rounded-xl border border-slate-800">
                   {customModal.message.map((msg, i) => (
                     <div key={i} className="flex items-start gap-2">
                       <span className="text-sky-400 font-bold select-none">•</span>

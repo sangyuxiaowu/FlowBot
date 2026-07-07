@@ -66,7 +66,7 @@ export default function StepTree({
       
       <div 
         onDragOver={handleDragOver}
-        className="space-y-2.5 pl-2 border-l-2 border-slate-850 ml-1.5"
+        className="space-y-2.5 pl-2 border-l-2 border-slate-800 ml-1.5"
       >
         {steps.map((step, idx) => {
           const refStr = `${listPath}|${idx}`;
@@ -179,7 +179,7 @@ export default function StepTree({
                   p-3 rounded-xl border select-none transition-all duration-200 cursor-pointer text-xs
                   ${isActive 
                     ? 'bg-sky-950/40 border-sky-500/40 text-sky-400 shadow-md ring-1 ring-sky-500/15' 
-                    : 'bg-slate-900/50 border-slate-850 hover:border-slate-750 text-slate-400 hover:text-slate-200 shadow-sm'
+                    : 'bg-slate-900/50 border-slate-800 hover:border-slate-700 text-slate-400 hover:text-slate-200 shadow-sm'
                   }
                 `}
               >
@@ -201,7 +201,7 @@ export default function StepTree({
 
                 {/* Inline nested creation action overlays */}
                 {partsDepth(listPath) < 3 && (
-                  <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-slate-850">
+                  <div className="flex items-center gap-1.5 flex-wrap pt-2 border-t border-slate-800">
                     {step.kind === StepKind.Text && (
                       <>
                         <button
@@ -252,7 +252,7 @@ export default function StepTree({
           );
         })}
         {steps.length === 0 && (
-          <div className="text-center p-3.5 bg-slate-950/10 rounded-xl text-slate-500 text-xs border border-dashed border-slate-850 font-mono">
+          <div className="text-center p-3.5 bg-slate-950/10 rounded-xl text-slate-500 text-xs border border-dashed border-slate-800 font-mono">
             暂无分支步骤
           </div>
         )}

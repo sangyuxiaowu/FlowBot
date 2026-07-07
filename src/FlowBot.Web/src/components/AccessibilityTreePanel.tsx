@@ -50,7 +50,7 @@ export default function AccessibilityTreePanel({
                 key={nIdx}
                 onMouseEnter={() => bounds && setActiveCanvasNode(node)}
                 onMouseLeave={() => setActiveCanvasNode(null)}
-                className="p-2 border border-slate-850 hover:border-slate-700 bg-slate-950/20 hover:bg-slate-900/30 rounded-xl text-xs transition"
+                className="p-2 border border-slate-800 hover:border-slate-700 bg-slate-950/20 hover:bg-slate-900/30 rounded-xl text-xs transition"
               >
                 <div className="font-extrabold text-slate-200 break-all mb-1">{tag}</div>
                 {node.className && (
@@ -66,23 +66,23 @@ export default function AccessibilityTreePanel({
                 )}
 
                 {bounds && currentStep && (
-                  <div className="flex items-center gap-1.5 mt-2 pt-2 border-t border-slate-850 flex-wrap">
+                  <div className="flex items-center gap-1.5 mt-2 pt-2 border-t border-slate-800 flex-wrap">
                     <button
                       onClick={() => handleAutofillFromNode(node, 'region')}
-                      className="px-1.5 py-0.5 bg-slate-800 border border-slate-750 hover:border-sky-500/40 hover:text-sky-400 text-[10px] font-bold rounded text-slate-300 cursor-pointer transition"
+                      className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 hover:border-sky-500/40 hover:text-sky-400 text-[10px] font-bold rounded text-slate-300 cursor-pointer transition"
                     >
                       对齐边界
                     </button>
                     <button
                       onClick={() => handleAutofillFromNode(node, 'tap')}
-                      className="px-1.5 py-0.5 bg-slate-800 border border-slate-750 hover:border-sky-500/40 hover:text-sky-400 text-[10px] font-bold rounded text-slate-300 cursor-pointer transition"
+                      className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 hover:border-sky-500/40 hover:text-sky-400 text-[10px] font-bold rounded text-slate-300 cursor-pointer transition"
                     >
                       填充点击
                     </button>
                     {currentStep.kind === StepKind.FindTap && (
                       <button
                         onClick={() => handleAutofillFromNode(node, 'find')}
-                        className="px-1.5 py-0.5 bg-slate-800 border border-slate-750 hover:border-sky-500/40 hover:text-sky-400 text-[10px] font-bold rounded text-slate-300 cursor-pointer transition"
+                        className="px-1.5 py-0.5 bg-slate-800 border border-slate-700 hover:border-sky-500/40 hover:text-sky-400 text-[10px] font-bold rounded text-slate-300 cursor-pointer transition"
                       >
                         对准特征
                       </button>

@@ -1318,7 +1318,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
                     </div>
 
                     {/* Target Selector Toolbar (visible only on OcrSwitch type steps) */}
-                    <div className="px-5 py-2.5 border-b border-slate-850 bg-slate-950/20 shrink-0 flex items-center justify-between gap-4 text-xs font-semibold">
+                    <div className="px-5 py-2.5 border-b border-slate-800 bg-slate-950/20 shrink-0 flex items-center justify-between gap-4 text-xs font-semibold">
                       <span className="text-slate-400 font-medium truncate flex items-center gap-1">
                         <Crosshair className="h-3.5 w-3.5 text-sky-400 shrink-0" />
                         {currentStep ? (
@@ -1332,7 +1332,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
 
                       {/* OCR Switches candidate target regions tags group */}
                       {currentStep && currentStep.kind === StepKind.OcrSwitch && (
-                        <div className="flex p-0.5 bg-slate-950 border border-slate-850 rounded-lg shrink-0">
+                        <div className="flex p-0.5 bg-slate-950 border border-slate-800 rounded-lg shrink-0">
                           <button
                             onClick={() => setOcrCanvasTarget('main')}
                             className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition ${
@@ -1689,12 +1689,12 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
             {/* Display plan configurations general details when no step selected */}
             {!currentStep ? (
               <div className="space-y-4">
-                <div className="bg-[#0d1527] p-4 border border-slate-850 rounded-2xl text-xs font-semibold text-slate-400 leading-relaxed font-mono">
+                <div className="bg-[#0d1527] p-4 border border-slate-800 rounded-2xl text-xs font-semibold text-slate-400 leading-relaxed font-mono">
                   提示: 可以在左侧步骤树中点击任意步骤卡片，来配置详细的点按/查找/多分支智能分支控制属性。
                 </div>
 
                 <span className="text-[10px] font-extrabold text-slate-500 tracking-wider uppercase block">流程基础元数据</span>
-                <div className="space-y-4 bg-slate-950/30 p-4 rounded-2xl border border-slate-850">
+                <div className="space-y-4 bg-slate-950/30 p-4 rounded-2xl border border-slate-800">
                   <div className="space-y-1">
                     <label className="text-xs font-extrabold text-slate-500">流程名称</label>
                     <input
@@ -1768,7 +1768,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
                   currentStep.kind === StepKind.Repeat || 
                   currentStep.kind === StepKind.FindTap || 
                   currentStep.kind === StepKind.OcrSwitch) && (
-                  <div className="space-y-3 bg-slate-950/40 p-4 border border-slate-850 rounded-2xl">
+                  <div className="space-y-3 bg-slate-950/40 p-4 border border-slate-800 rounded-2xl">
                     <span className="text-[10px] font-black text-slate-500 tracking-wider uppercase block mb-1">
                       识别候选区域框
                     </span>
@@ -1857,7 +1857,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
 
                 {/* 3. Tap kind coordinates details */}
                 {currentStep.kind === StepKind.Tap && (
-                  <div className="grid grid-cols-2 gap-3 bg-slate-950/40 p-4 border border-slate-850 rounded-2xl">
+                  <div className="grid grid-cols-2 gap-3 bg-slate-950/40 p-4 border border-slate-800 rounded-2xl">
                     <div className="space-y-1">
                       <label className="text-xs font-extrabold text-slate-500">点击 X 坐标</label>
                       <input
@@ -1888,7 +1888,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
 
                 {/* 4. Swipe vector controls fields */}
                 {currentStep.kind === StepKind.Swipe && (
-                  <div className="bg-slate-950/40 p-4 border border-slate-850 rounded-2xl space-y-3">
+                  <div className="bg-slate-950/40 p-4 border border-slate-800 rounded-2xl space-y-3">
                     <span className="text-[10px] font-black text-slate-500 tracking-wider uppercase block">
                       滑动路线控制矢量
                     </span>
@@ -1935,7 +1935,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
 
                 {/* 5. Repeat limits controls */}
                 {currentStep.kind === StepKind.Repeat && (
-                  <div className="grid grid-cols-2 gap-3 bg-slate-950/40 p-4 border border-slate-850 rounded-2xl">
+                  <div className="grid grid-cols-2 gap-3 bg-slate-950/40 p-4 border border-slate-800 rounded-2xl">
                     <div className="space-y-1">
                       <label className="text-xs font-extrabold text-slate-500">最大循环次数</label>
                       <input
@@ -1959,7 +1959,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
 
                 {/* 6. FindTap custom properties fields */}
                 {currentStep.kind === StepKind.FindTap && (
-                  <div className="space-y-3 bg-slate-950/40 p-4 border border-slate-850 rounded-2xl">
+                  <div className="space-y-3 bg-slate-950/40 p-4 border border-slate-800 rounded-2xl">
                     <span className="text-[10px] font-black text-slate-500 tracking-wider uppercase block">
                       页面节点查找器特征
                     </span>
@@ -2016,7 +2016,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
                       根据顺序检查分支。文字一旦命中且边界与该分支设定的选定区域重叠率达阈值，就会触发对应分支步骤。
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 bg-slate-950/40 p-3 border border-slate-850 rounded-xl">
+                    <div className="grid grid-cols-2 gap-3 bg-slate-950/40 p-3 border border-slate-800 rounded-xl">
                       <div className="space-y-1">
                         <label className="text-[10px] font-bold text-slate-500">重叠占比阈值(%)</label>
                         <input
@@ -2054,7 +2054,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
 
                     <div className="space-y-3">
                       {(currentStep.ocrBranches || []).map((branch, bIdx) => (
-                        <div key={bIdx} className="p-3 bg-slate-950/30 border border-slate-850 rounded-2xl relative space-y-3">
+                        <div key={bIdx} className="p-3 bg-slate-950/30 border border-slate-800 rounded-2xl relative space-y-3">
                           <button
                             onClick={() => handleDeleteOcrBranch(bIdx)}
                             className="absolute top-2.5 right-2.5 text-slate-500 hover:text-rose-400 transition"
@@ -2157,7 +2157,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
 
                 {/* 8. Sound (Tone) settings */}
                 {currentStep.kind === StepKind.Tone && (
-                  <div className="grid grid-cols-2 gap-3 bg-slate-950/40 p-4 border border-slate-850 rounded-2xl">
+                  <div className="grid grid-cols-2 gap-3 bg-slate-950/40 p-4 border border-slate-800 rounded-2xl">
                     <div className="space-y-1">
                       <label className="text-xs font-extrabold text-slate-500">系统提示音类型</label>
                       <select
@@ -2187,7 +2187,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
 
                 {/* 9. Vibrate vibrators settings */}
                 {currentStep.kind === StepKind.Vibrate && (
-                  <div className="space-y-1 bg-slate-950/40 p-4 border border-slate-850 rounded-2xl">
+                  <div className="space-y-1 bg-slate-950/40 p-4 border border-slate-800 rounded-2xl">
                     <label className="text-xs font-extrabold text-slate-500">设备震动节奏方式</label>
                     <select
                       value={currentStep.vibrationPattern ?? 0}
@@ -2228,7 +2228,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
 
                   <button
                     onClick={handleDuplicateStep}
-                    className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 border border-slate-850 bg-slate-900 hover:bg-slate-800 text-slate-300 font-extrabold rounded-xl text-xs shadow-sm cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 font-extrabold rounded-xl text-xs shadow-sm cursor-pointer"
                   >
                     <Copy className="h-3.5 w-3.5" />
                     复制本步骤
