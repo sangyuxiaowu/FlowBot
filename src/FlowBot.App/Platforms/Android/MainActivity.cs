@@ -41,6 +41,10 @@ public class MainActivity : MauiAppCompatActivity
 	{
 		base.OnResume();
 		RequestNotificationPermissionIfNeeded();
+		if (FloatingButtonSettings.IsEnabled)
+		{
+			FlowBotFloatingMenu.EnsureVisible();
+		}
 	}
 
 	public override void OnConfigurationChanged(Configuration newConfig)

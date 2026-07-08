@@ -8,8 +8,6 @@ namespace FlowBot.App;
 
 public partial class MainPage : ContentPage
 {
-    private readonly AutomationPlanRunner _runner = new();
-    private readonly IAutomationRuntime _runtime = new AndroidAutomationRuntime();
     private readonly List<AutomationPlan> _plans = [];
     private AutomationPlan? _currentPlan;
     private string? _defaultPlanId;
@@ -378,14 +376,20 @@ public partial class MainPage : ContentPage
             return;
         }
 
+        var startResult = FlowExecutionCoordinator.Instance.Start(selectedPlan);
+        if (!startResult.Started)
+        {
+            await DisplayAlertAsync("提示", startResult.Message, "确定");
+            return;
+        }
+
         try
         {
-            var plan = FlowDslSerializer.Clone(selectedPlan);
-            var result = await _runner.RunAsync(plan, _runtime);
-            ExecutionLogStore.Append(plan.Name, result);
-            RefreshNotification();
+            var result = startResult.Completion is null
+                ? null
+                : await startResult.Completion;
 
-            if (!result.Succeeded)
+            if (result is { Succeeded: false })
             {
                 await DisplayAlertAsync("执行失败", string.Join(System.Environment.NewLine, result.Messages), "确定");
             }

@@ -1,0 +1,157 @@
+using FlowBot.Core;
+
+namespace FlowBot.App;
+
+public sealed class FlowExecutionStartResult
+{
+    public FlowExecutionStartResult(bool started, string message, Task<AutomationExecutionResult>? completion)
+    {
+        Started = started;
+        Message = message;
+        Completion = completion;
+    }
+
+    public bool Started { get; }
+
+    public string Message { get; }
+
+    public Task<AutomationExecutionResult>? Completion { get; }
+}
+
+public sealed class FlowExecutionState
+{
+    public bool IsRunning { get; init; }
+
+    public string? PlanId { get; init; }
+
+    public string? PlanName { get; init; }
+}
+
+public sealed class FlowExecutionCoordinator
+{
+    private readonly object _syncRoot = new();
+    private readonly AutomationPlanRunner _runner = new();
+
+    private CancellationTokenSource? _currentRunSource;
+    private Task<AutomationExecutionResult>? _currentRunTask;
+    private string? _currentPlanId;
+    private string? _currentPlanName;
+
+    public static FlowExecutionCoordinator Instance { get; } = new();
+
+    public event EventHandler? StateChanged;
+
+    public FlowExecutionState GetState()
+    {
+        lock (_syncRoot)
+        {
+            return new FlowExecutionState
+            {
+                IsRunning = _currentRunSource is not null,
+                PlanId = _currentPlanId,
+                PlanName = _currentPlanName
+            };
+        }
+    }
+
+    public IReadOnlyList<AutomationPlan> GetQuickLaunchPlans(int maxCount = 5)
+    {
+        return PlanStore.Load().Plans.Take(Math.Max(0, maxCount)).ToList();
+    }
+
+    public FlowExecutionStartResult Start(AutomationPlan sourcePlan)
+    {
+        ArgumentNullException.ThrowIfNull(sourcePlan);
+
+        lock (_syncRoot)
+        {
+            if (_currentRunSource is not null)
+            {
+                var runningName = string.IsNullOrWhiteSpace(_currentPlanName) ? "当前流程" : _currentPlanName;
+                return new FlowExecutionStartResult(false, $"{runningName} 正在执行，请先急停。", null);
+            }
+
+            var plan = FlowDslSerializer.Clone(sourcePlan);
+            var cancellationSource = new CancellationTokenSource();
+            _currentRunSource = cancellationSource;
+            _currentPlanId = plan.Id;
+            _currentPlanName = plan.Name;
+            _currentRunTask = RunCoreAsync(plan, cancellationSource);
+            NotifyStateChanged();
+            return new FlowExecutionStartResult(true, $"已开始执行“{plan.Name}”。", _currentRunTask);
+        }
+    }
+
+    public bool CancelCurrent()
+    {
+        CancellationTokenSource? cancellationSource;
+        lock (_syncRoot)
+        {
+            cancellationSource = _currentRunSource;
+        }
+
+        if (cancellationSource is null)
+        {
+            return false;
+        }
+
+        cancellationSource.Cancel();
+        return true;
+    }
+
+    private async Task<AutomationExecutionResult> RunCoreAsync(AutomationPlan plan, CancellationTokenSource cancellationSource)
+    {
+        AutomationExecutionResult result;
+        try
+        {
+            var runtime = new AndroidAutomationRuntime();
+            result = await _runner.RunAsync(plan, runtime, cancellationSource.Token);
+            ExecutionLogStore.Append(plan.Name, result);
+        }
+        catch (Exception ex)
+        {
+            var detail = $"编排执行失败：{ex.Message}";
+            result = new AutomationExecutionResult(false, [new AutomationExecutionDetail(detail)]);
+            ExecutionLogStore.Append(plan.Name, result.Succeeded, result.Details);
+        }
+        finally
+        {
+            lock (_syncRoot)
+            {
+                if (ReferenceEquals(_currentRunSource, cancellationSource))
+                {
+                    _currentRunSource.Dispose();
+                    _currentRunSource = null;
+                    _currentRunTask = null;
+                    _currentPlanId = null;
+                    _currentPlanName = null;
+                }
+            }
+
+            NotifyStateChanged();
+        }
+
+        return result;
+    }
+
+    private void NotifyStateChanged()
+    {
+        StateChanged?.Invoke(this, EventArgs.Empty);
+
+        try
+        {
+            FlowBotForegroundService.Start(Android.App.Application.Context, FlowBotForegroundService.ActionRefreshNotification);
+        }
+        catch
+        {
+        }
+
+        try
+        {
+            FlowBotFloatingMenu.Refresh();
+        }
+        catch
+        {
+        }
+    }
+}

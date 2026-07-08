@@ -26,6 +26,47 @@
                                  Color="{StaticResource Primary}"
                                  VerticalOptions="Center" />
                         <Label Grid.Column="1"
+                               Text="悬浮按钮"
+                               FontSize="18"
+                               FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                               VerticalTextAlignment="Center" />
+                    </Grid>
+
+                    <Label Text="开启后会在屏幕右下角显示半透明悬浮按钮。空闲时可展开最近前 5 个流程直接执行；流程执行中会变成红色急停按钮。"
+                           FontSize="13"
+                           LineBreakMode="WordWrap"
+                           TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                            <Label x:Name="_floatingButtonStateLabel"
+                                   Text="未开启"
+                                   FontSize="16"
+                                   FontAttributes="Bold"
+                                   TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+                            <Label x:Name="_floatingButtonHintLabel"
+                                   Text="需要授予悬浮窗权限后才能显示"
+                                   FontSize="12"
+                                   TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
+                        </VerticalStackLayout>
+                        <Switch x:Name="_floatingButtonSwitch"
+                                Grid.Column="1"
+                                Toggled="OnFloatingButtonToggled"
+                                VerticalOptions="Center" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource RemoteSectionStyle}">
+                <VerticalStackLayout Spacing="14">
+                    <Grid ColumnDefinitions="4,*" ColumnSpacing="10">
+                        <BoxView WidthRequest="4"
+                                 HeightRequest="22"
+                                 CornerRadius="2"
+                                 Color="{StaticResource Primary}"
+                                 VerticalOptions="Center" />
+                        <Label Grid.Column="1"
                                Text="电脑端编辑流程"
                                FontSize="18"
                                FontAttributes="Bold"

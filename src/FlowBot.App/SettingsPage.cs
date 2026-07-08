@@ -4,6 +4,7 @@ public partial class SettingsPage : ContentPage
 {
     private bool _isApplyingState;
     private bool _isApplyingLogSettings;
+    private bool _isApplyingFloatingButtonSettings;
 
     public SettingsPage()
     {
@@ -14,8 +15,51 @@ public partial class SettingsPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        if (FloatingButtonSettings.IsEnabled)
+        {
+            FlowBotFloatingMenu.EnsureVisible();
+        }
+
         ApplyServerState();
+        ApplyFloatingButtonState();
         ApplyExecutionLogState();
+    }
+
+    private async void OnFloatingButtonToggled(object? sender, ToggledEventArgs e)
+    {
+        if (_isApplyingFloatingButtonSettings)
+        {
+            return;
+        }
+
+        var context = Android.App.Application.Context;
+        if (e.Value && !FlowBotOverlay.HasPermission(context))
+        {
+            _isApplyingFloatingButtonSettings = true;
+            _floatingButtonSwitch.IsToggled = false;
+            _isApplyingFloatingButtonSettings = false;
+
+            var grant = await DisplayAlertAsync("需要悬浮窗权限", "悬浮按钮需要系统悬浮窗权限。现在去开启？", "去开启", "取消");
+            if (grant)
+            {
+                FlowBotOverlay.RequestPermission(context);
+            }
+
+            ApplyFloatingButtonState();
+            return;
+        }
+
+        FloatingButtonSettings.IsEnabled = e.Value;
+        if (e.Value)
+        {
+            FlowBotFloatingMenu.EnsureVisible();
+        }
+        else
+        {
+            FlowBotFloatingMenu.Hide();
+        }
+
+        ApplyFloatingButtonState();
     }
 
     private async void OnServerSwitchToggled(object? sender, ToggledEventArgs e)
@@ -95,6 +139,32 @@ public partial class SettingsPage : ContentPage
         _stateLabel.Text = "已开启";
         _hintLabel.Text = "电脑和手机需要连接同一个 Wi-Fi 或热点";
         _urlLabel.Text = string.Join(Environment.NewLine, urls);
+    }
+
+    private void ApplyFloatingButtonState()
+    {
+        var hasPermission = FlowBotOverlay.HasPermission(Android.App.Application.Context);
+        _isApplyingFloatingButtonSettings = true;
+        _floatingButtonSwitch.IsToggled = FloatingButtonSettings.IsEnabled;
+        _isApplyingFloatingButtonSettings = false;
+
+        if (FloatingButtonSettings.IsEnabled)
+        {
+            _floatingButtonStateLabel.Text = FlowBotFloatingMenu.IsVisible ? "已开启" : "开启中";
+            if (!hasPermission)
+            {
+                _floatingButtonHintLabel.Text = "缺少悬浮窗权限，暂时无法显示";
+                return;
+            }
+
+            _floatingButtonHintLabel.Text = string.IsNullOrWhiteSpace(FlowBotFloatingMenu.LastErrorMessage)
+                ? "按钮会固定显示在右下角安全位置"
+                : FlowBotFloatingMenu.LastErrorMessage;
+            return;
+        }
+
+        _floatingButtonStateLabel.Text = "未开启";
+        _floatingButtonHintLabel.Text = hasPermission ? "开启后可快速执行前 5 个流程" : "需要授予悬浮窗权限后才能显示";
     }
 
     private void ApplyExecutionLogState()

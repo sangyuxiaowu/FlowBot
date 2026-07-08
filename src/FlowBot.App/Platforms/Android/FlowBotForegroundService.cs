@@ -28,6 +28,7 @@ public class FlowBotForegroundService : Service
 
         var (titleText, statusText) = DescribeDefaultFlow();
         StartForegroundCompat(BuildNotification(titleText, statusText));
+        FlowBotFloatingMenu.Refresh();
 
         if (intent?.Action == ActionRunFlow)
         {
@@ -61,27 +62,15 @@ public class FlowBotForegroundService : Service
             return;
         }
 
-        UpdateNotification(plan.Name, "正在执行…");
-
-        _ = Task.Run(async () =>
+        var startResult = FlowExecutionCoordinator.Instance.Start(plan);
+        if (!startResult.Started)
         {
-            string resultText;
-            try
-            {
-                var runner = new AutomationPlanRunner();
-                var runtime = new AndroidAutomationRuntime();
-                var result = await runner.RunAsync(plan, runtime);
-                ExecutionLogStore.Append(plan.Name, result);
-                resultText = result.Messages.Count > 0 ? result.Messages[^1] : "流程执行完成。";
-            }
-            catch (Exception ex)
-            {
-                resultText = $"执行失败：{ex.Message}";
-                ExecutionLogStore.Append(plan.Name, false, [resultText]);
-            }
+            UpdateNotification(plan.Name, startResult.Message);
+            Toast.MakeText(this, startResult.Message, ToastLength.Short)?.Show();
+            return;
+        }
 
-            UpdateNotification(plan.Name, resultText);
-        });
+        UpdateNotification(plan.Name, "正在执行…");
     }
 
     private void StartForegroundCompat(Notification notification)
@@ -104,6 +93,12 @@ public class FlowBotForegroundService : Service
 
     private static (string TitleText, string StatusText) DescribeDefaultFlow()
     {
+        var executionState = FlowExecutionCoordinator.Instance.GetState();
+        if (executionState.IsRunning)
+        {
+            return (executionState.PlanName ?? "流程执行中", "点击悬浮按钮可急停");
+        }
+
         if (RemoteEditorServer.Instance.IsRunning)
         {
             return ("远程编辑已开启", RemoteEditorServer.Instance.PrimaryUrl);
