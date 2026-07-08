@@ -77,6 +77,49 @@
             <Setter Property="BorderColor" Value="{StaticResource DangerSoft}" />
             <Setter Property="BorderWidth" Value="1" />
         </Style>
+
+        <Style x:Key="EditorStepItemCardStyle" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource PageBackgroundDark}}" />
+            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Style.Triggers>
+                <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryLightDark}}" />
+                    <Setter Property="Stroke" Value="{StaticResource Primary}" />
+                    <Setter Property="StrokeThickness" Value="2" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="EditorStepItemBadgeStyle" TargetType="Border">
+            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource CardBackgroundDark}}" />
+            <Setter Property="Stroke" Value="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Style.Triggers>
+                <DataTrigger TargetType="Border" Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="BackgroundColor" Value="{StaticResource Primary}" />
+                    <Setter Property="Stroke" Value="{StaticResource Primary}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="EditorStepItemNumberStyle" TargetType="Label">
+            <Setter Property="TextColor" Value="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource TextPrimaryDarkTheme}}" />
+            <Style.Triggers>
+                <DataTrigger TargetType="Label" Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="TextColor" Value="{StaticResource White}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="EditorStepItemNameStyle" TargetType="Label">
+            <Setter Property="TextColor" Value="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}" />
+            <Style.Triggers>
+                <DataTrigger TargetType="Label" Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="TextColor" Value="{StaticResource PrimaryDark}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
     </ContentPage.Resources>
 
     <Grid>
@@ -398,35 +441,33 @@
 
                             <CollectionView x:Name="_branchCollectionView"
                                             HeightRequest="220"
-                                            SelectionMode="Single"
-                                            SelectionChanged="OnBranchStepSelectionChanged">
+                                            SelectionMode="None">
                                 <CollectionView.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Padding="12"
+                                        <Border Style="{StaticResource EditorStepItemCardStyle}"
+                                                Padding="12"
                                                 Margin="0,0,0,8"
-                                                BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource PageBackgroundDark}}"
-                                                Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
-                                                StrokeThickness="1"
                                                 StrokeShape="RoundRectangle 16">
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer Tapped="OnBranchStepItemTapped" />
+                                            </Border.GestureRecognizers>
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                                <Border WidthRequest="30"
+                                                <Border Style="{StaticResource EditorStepItemBadgeStyle}"
+                                                        WidthRequest="30"
                                                         HeightRequest="30"
-                                                        BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource PageBackgroundDark}}"
-                                                        Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
-                                                        StrokeThickness="1"
                                                         StrokeShape="RoundRectangle 10">
-                                                    <Label Text="{Binding Number}"
+                                                    <Label Style="{StaticResource EditorStepItemNumberStyle}"
+                                                           Text="{Binding Number}"
                                                            FontSize="12"
                                                            FontAttributes="Bold"
-                                                           TextColor="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource TextPrimaryDarkTheme}}"
                                                            HorizontalTextAlignment="Center"
                                                            VerticalTextAlignment="Center" />
                                                 </Border>
                                                 <VerticalStackLayout Grid.Column="1" Spacing="3">
-                                                    <Label Text="{Binding Name}"
+                                                    <Label Style="{StaticResource EditorStepItemNameStyle}"
+                                                           Text="{Binding Name}"
                                                            FontSize="14"
                                                            FontAttributes="Bold"
-                                                           TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
                                                            LineBreakMode="TailTruncation" />
                                                     <Label Text="{Binding Detail}"
                                                            FontSize="12"
@@ -472,35 +513,33 @@
 
                             <CollectionView x:Name="_loopCollectionView"
                                             HeightRequest="220"
-                                            SelectionMode="Single"
-                                            SelectionChanged="OnLoopStepSelectionChanged">
+                                            SelectionMode="None">
                                 <CollectionView.ItemTemplate>
                                     <DataTemplate>
-                                        <Border Padding="12"
+                                        <Border Style="{StaticResource EditorStepItemCardStyle}"
+                                                Padding="12"
                                                 Margin="0,0,0,8"
-                                                BackgroundColor="{AppThemeBinding Light={StaticResource White}, Dark={StaticResource PageBackgroundDark}}"
-                                                Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
-                                                StrokeThickness="1"
                                                 StrokeShape="RoundRectangle 16">
+                                            <Border.GestureRecognizers>
+                                                <TapGestureRecognizer Tapped="OnLoopStepItemTapped" />
+                                            </Border.GestureRecognizers>
                                             <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
-                                                <Border WidthRequest="30"
+                                                <Border Style="{StaticResource EditorStepItemBadgeStyle}"
+                                                        WidthRequest="30"
                                                         HeightRequest="30"
-                                                        BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource PageBackgroundDark}}"
-                                                        Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
-                                                        StrokeThickness="1"
                                                         StrokeShape="RoundRectangle 10">
-                                                    <Label Text="{Binding Number}"
+                                                    <Label Style="{StaticResource EditorStepItemNumberStyle}"
+                                                           Text="{Binding Number}"
                                                            FontSize="12"
                                                            FontAttributes="Bold"
-                                                           TextColor="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource TextPrimaryDarkTheme}}"
                                                            HorizontalTextAlignment="Center"
                                                            VerticalTextAlignment="Center" />
                                                 </Border>
                                                 <VerticalStackLayout Grid.Column="1" Spacing="3">
-                                                    <Label Text="{Binding Name}"
+                                                    <Label Style="{StaticResource EditorStepItemNameStyle}"
+                                                           Text="{Binding Name}"
                                                            FontSize="14"
                                                            FontAttributes="Bold"
-                                                           TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
                                                            LineBreakMode="TailTruncation" />
                                                     <Label Text="{Binding Detail}"
                                                            FontSize="12"
@@ -546,35 +585,33 @@
                            TextColor="{AppThemeBinding Light={StaticResource TextSecondary}, Dark={StaticResource TextSecondaryDarkTheme}}" />
                     <CollectionView x:Name="_stepCollectionView"
                                     HeightRequest="360"
-                                    SelectionMode="Single"
-                                    SelectionChanged="OnStepSelectionChanged">
+                                    SelectionMode="None">
                         <CollectionView.ItemTemplate>
                             <DataTemplate>
-                                <Border Padding="14"
+                                <Border Style="{StaticResource EditorStepItemCardStyle}"
+                                        Padding="14"
                                         Margin="0,0,0,10"
-                                        BackgroundColor="{AppThemeBinding Light={StaticResource CardBackground}, Dark={StaticResource PageBackgroundDark}}"
-                                        Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
-                                        StrokeThickness="1"
                                         StrokeShape="RoundRectangle 18">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnStepItemTapped" />
+                                    </Border.GestureRecognizers>
                                     <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                                        <Border WidthRequest="34"
+                                        <Border Style="{StaticResource EditorStepItemBadgeStyle}"
+                                                WidthRequest="34"
                                                 HeightRequest="34"
-                                                BackgroundColor="{AppThemeBinding Light={StaticResource PrimaryLight}, Dark={StaticResource PrimaryLightDark}}"
-                                                Stroke="{AppThemeBinding Light={StaticResource CardStroke}, Dark={StaticResource CardStrokeDark}}"
-                                                StrokeThickness="1"
                                                 StrokeShape="RoundRectangle 12">
-                                            <Label Text="{Binding Number}"
+                                            <Label Style="{StaticResource EditorStepItemNumberStyle}"
+                                                   Text="{Binding Number}"
                                                    FontSize="13"
                                                    FontAttributes="Bold"
-                                                   TextColor="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource TextPrimaryDarkTheme}}"
                                                    HorizontalTextAlignment="Center"
                                                    VerticalTextAlignment="Center" />
                                         </Border>
                                         <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                            <Label Text="{Binding Name}"
+                                            <Label Style="{StaticResource EditorStepItemNameStyle}"
+                                                   Text="{Binding Name}"
                                                    FontSize="15"
                                                    FontAttributes="Bold"
-                                                   TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
                                                    LineBreakMode="TailTruncation" />
                                             <Label Text="{Binding Detail}"
                                                    FontSize="12"

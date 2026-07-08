@@ -1,4 +1,6 @@
 using System.Diagnostics;
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
 using FlowBot.Core;
 
 namespace FlowBot.App;
@@ -565,15 +567,16 @@ public partial class FlowEditorPage : ContentPage
         RefreshBranchList();
     }
 
-    private void OnBranchStepSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnBranchStepItemTapped(object? sender, TappedEventArgs e)
     {
-        if (e.CurrentSelection.FirstOrDefault() is not StepDisplayItem item)
+        if ((sender as BindableObject)?.BindingContext is not StepDisplayItem item)
         {
             _selectedBranchStepIndex = -1;
             return;
         }
 
         _selectedBranchStepIndex = item.Index;
+        RefreshBranchList(_selectedBranchStepIndex);
         FillStepEditor(item.Step);
         _statusLabel.Text = $"正在编辑「{GetActiveBranchDisplayName()}」分支第 {item.Index + 1} 个步骤。";
     }
@@ -657,9 +660,9 @@ public partial class FlowEditorPage : ContentPage
         RefreshBranchList(_selectedBranchStepIndex);
     }
 
-    private void OnLoopStepSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnLoopStepItemTapped(object? sender, TappedEventArgs e)
     {
-        if (e.CurrentSelection.FirstOrDefault() is not StepDisplayItem item)
+        if ((sender as BindableObject)?.BindingContext is not StepDisplayItem item)
         {
             _selectedLoopStepIndex = -1;
             return;
@@ -667,6 +670,7 @@ public partial class FlowEditorPage : ContentPage
 
         _selectedLoopStepIndex = item.Index;
         _selectedBranchStepIndex = -1;
+        RefreshLoopList(_selectedLoopStepIndex);
         FillStepEditor(item.Step);
         _statusLabel.Text = $"正在编辑循环体第 {item.Index + 1} 个步骤。";
     }
@@ -1391,9 +1395,9 @@ public partial class FlowEditorPage : ContentPage
         };
     }
 
-    private void OnStepSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnStepItemTapped(object? sender, TappedEventArgs e)
     {
-        if (e.CurrentSelection.FirstOrDefault() is not StepDisplayItem item)
+        if ((sender as BindableObject)?.BindingContext is not StepDisplayItem item)
         {
             _selectedStepIndex = -1;
             _selectedBranchOwnerIndex = -1;
@@ -1414,6 +1418,7 @@ public partial class FlowEditorPage : ContentPage
         _selectedLoopOwnerIndex = item.Step.Kind == AutomationStepKind.RepeatUntilText ? item.Index : -1;
         _selectedBranchStepIndex = -1;
         _selectedLoopStepIndex = -1;
+        RefreshStepList(_selectedStepIndex);
         FillStepEditor(item.Step);
         RefreshBranchList();
         RefreshLoopList();
@@ -1546,16 +1551,19 @@ public partial class FlowEditorPage : ContentPage
         }
 
         var items = branchSteps.Select((step, index) => new StepDisplayItem(index, step, BuildStepSummary(step))).ToList();
+        foreach (var item in items)
+        {
+            item.IsSelected = item.Index == selectedIndex;
+        }
+
         _branchMetaLabel.Text = $"当前分支：{GetActiveBranchDisplayName()}，共 {items.Count} 个步骤。";
         _branchCollectionView.ItemsSource = items;
         if (selectedIndex >= 0 && selectedIndex < items.Count)
         {
-            _branchCollectionView.SelectedItem = items[selectedIndex];
             _selectedBranchStepIndex = selectedIndex;
         }
         else
         {
-            _branchCollectionView.SelectedItem = null;
             _selectedBranchStepIndex = -1;
         }
 
@@ -1624,16 +1632,19 @@ public partial class FlowEditorPage : ContentPage
 
         var owner = GetSelectedLoopOwner();
         var items = loopSteps.Select((step, index) => new StepDisplayItem(index, step, BuildStepSummary(step))).ToList();
+        foreach (var item in items)
+        {
+            item.IsSelected = item.Index == selectedIndex;
+        }
+
         _loopMetaLabel.Text = $"最多检查 {Math.Max(1, owner?.MaxAttempts ?? 1)} 次，未命中时执行循环体 {items.Count} 个步骤，间隔 {Math.Max(0, owner?.IntervalMilliseconds ?? 0)} ms。";
         _loopCollectionView.ItemsSource = items;
         if (selectedIndex >= 0 && selectedIndex < items.Count)
         {
-            _loopCollectionView.SelectedItem = items[selectedIndex];
             _selectedLoopStepIndex = selectedIndex;
         }
         else
         {
-            _loopCollectionView.SelectedItem = null;
             _selectedLoopStepIndex = -1;
         }
     }
@@ -1669,15 +1680,18 @@ public partial class FlowEditorPage : ContentPage
         }
 
         var items = _currentPlan.Steps.Select((step, index) => new StepDisplayItem(index, step, BuildStepSummary(step))).ToList();
+        foreach (var item in items)
+        {
+            item.IsSelected = item.Index == selectedIndex;
+        }
+
         _stepCollectionView.ItemsSource = items;
         if (selectedIndex >= 0 && selectedIndex < items.Count)
         {
-            _stepCollectionView.SelectedItem = items[selectedIndex];
             _selectedStepIndex = selectedIndex;
         }
         else
         {
-            _stepCollectionView.SelectedItem = null;
             _selectedStepIndex = -1;
         }
     }
@@ -2009,14 +2023,38 @@ public partial class FlowEditorPage : ContentPage
         }
     }
 
-    private sealed class StepDisplayItem(int index, AutomationStep step, string summary)
+    private sealed class StepDisplayItem(int index, AutomationStep step, string summary) : INotifyPropertyChanged
     {
+        private bool _isSelected;
+
         public int Index { get; } = index;
         public AutomationStep Step { get; } = step;
         public string Summary { get; } = summary;
         public string Number { get; } = (index + 1).ToString();
         public string Name { get; } = step.Name;
         public string Detail { get; } = BuildStepDetail(step);
+        public bool IsSelected
+        {
+            get => _isSelected;
+            set
+            {
+                if (_isSelected == value)
+                {
+                    return;
+                }
+
+                _isSelected = value;
+                OnPropertyChanged();
+            }
+        }
+
+        public event PropertyChangedEventHandler? PropertyChanged;
+
+        private void OnPropertyChanged([CallerMemberName] string? propertyName = null)
+        {
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
+        }
+
         public override string ToString() => $"{Index + 1}. {Summary}";
     }
 
