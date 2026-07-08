@@ -50,6 +50,7 @@ import CustomModal from './CustomModal';
 import AccessibilityTreePanel from './AccessibilityTreePanel';
 import StepTree from './StepTree';
 import { DslCodeEditor } from './DslCodeEditor';
+import { InsertStepModal } from './InsertStepModal';
 
 interface EditorViewProps {
   onNavigateToLogs: () => void;
@@ -177,6 +178,40 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
   
   // Advanced Editor Text Value
   const [dslSource, setDslSource] = useState<string>('');
+  const [isInsertModalOpen, setIsInsertModalOpen] = useState(false);
+
+  const handleInsertStepDsl = (stepCode: string) => {
+    const el = document.getElementById('dsl-code-textarea') as HTMLTextAreaElement;
+    if (!el) {
+      setDslSource(prev => prev + '\n' + stepCode);
+      return;
+    }
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const text = el.value;
+    const before = text.substring(0, start);
+    const after = text.substring(end);
+    
+    let insertText = stepCode;
+    const precedingChar = before.slice(-1);
+    const succeedingChar = after.slice(0, 1);
+    
+    if (start > 0 && precedingChar !== '\n') {
+      insertText = '\n' + insertText;
+    }
+    if (succeedingChar && succeedingChar !== '\n') {
+      insertText = insertText + '\n';
+    }
+    
+    const newValue = before + insertText + after;
+    setDslSource(newValue);
+    
+    setTimeout(() => {
+      el.focus();
+      el.selectionStart = el.selectionEnd = start + insertText.length;
+      el.dispatchEvent(new Event('scroll'));
+    }, 50);
+  };
   
   // UI Configuration / Interaction States
   const [editorMode, setEditorMode] = useState<'easy' | 'advanced'>('easy');
@@ -1630,6 +1665,14 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
                     
                     <div className="flex items-center gap-1.5">
                       <button
+                        onClick={() => setIsInsertModalOpen(true)}
+                        className="inline-flex items-center gap-1.5 py-1.5 px-3 border border-sky-800/40 bg-sky-950/40 hover:bg-sky-900/30 text-sky-400 font-bold rounded-lg text-xs transition cursor-pointer"
+                        title="通过可视化向导配置一个步骤，自动生成DSL代码插入到当前光标位置"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        插入步骤
+                      </button>
+                      <button
                         onClick={handleFormatDsl}
                         className="inline-flex items-center gap-1 py-1.5 px-3 border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold rounded-lg text-xs transition cursor-pointer"
                       >
@@ -1651,6 +1694,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
                       value={dslSource}
                       onChange={setDslSource}
                       placeholder="# 编写 FlowBot 高级运行脚本..."
+                      onSave={handleSavePlan}
                     />
                   </div>
                   
@@ -2245,6 +2289,17 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
         customModal={customModal}
         modalInput={modalInput}
         setModalInput={setModalInput}
+      />
+
+      {/* Visual Step Insertion Wizard Modal */}
+      <InsertStepModal
+        isOpen={isInsertModalOpen}
+        onClose={() => setIsInsertModalOpen(false)}
+        onInsert={handleInsertStepDsl}
+        bootstrap={bootstrap}
+        currentPlanId={currentPlanId}
+        shotVersion={shotVersion}
+        onCaptureScreenshot={handleCaptureScreen}
       />
     </div>
   );

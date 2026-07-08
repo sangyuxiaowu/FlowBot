@@ -4,9 +4,10 @@ interface DslCodeEditorProps {
   value: string;
   onChange: (value: string) => void;
   placeholder?: string;
+  onSave?: () => void;
 }
 
-export function DslCodeEditor({ value, onChange, placeholder }: DslCodeEditorProps) {
+export function DslCodeEditor({ value, onChange, placeholder, onSave }: DslCodeEditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const preRef = useRef<HTMLPreElement>(null);
 
@@ -22,6 +23,15 @@ export function DslCodeEditor({ value, onChange, placeholder }: DslCodeEditorPro
   useEffect(() => {
     handleScroll();
   }, [value]);
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') {
+      e.preventDefault();
+      if (onSave) {
+        onSave();
+      }
+    }
+  };
 
   // JS-like DSL Syntax Highlighting Function with strict tokenization to prevent recursive replacement bugs
   const highlightDSL = (code: string): string => {
@@ -140,6 +150,7 @@ export function DslCodeEditor({ value, onChange, placeholder }: DslCodeEditorPro
         ref={textareaRef}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={handleKeyDown}
         onScroll={handleScroll}
         placeholder={placeholder}
         style={{
