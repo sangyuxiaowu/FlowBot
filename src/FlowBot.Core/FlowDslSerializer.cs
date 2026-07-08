@@ -652,13 +652,19 @@ public static class FlowDslSerializer
             var isFlow = line.StartsWith("flow ", StringComparison.Ordinal);
             var prefix = isFlow ? "flow " : "function ";
             var signature = line[prefix.Length..].Trim();
-            var nameEnd = signature.IndexOf('(');
-            if (nameEnd <= 0 || !signature.EndsWith(") {", StringComparison.Ordinal))
+            if (!signature.EndsWith('{'))
             {
                 throw CreateDiagnostic($"函数定义格式不正确：{line}");
             }
 
-            var name = signature[..nameEnd].Trim();
+            var header = signature[..^1].TrimEnd();
+            var nameEnd = header.IndexOf('(');
+            if (nameEnd <= 0 || !header.EndsWith(")", StringComparison.Ordinal))
+            {
+                throw CreateDiagnostic($"函数定义格式不正确：{line}");
+            }
+
+            var name = header[..nameEnd].Trim();
             _index++;
             var declaration = new FunctionDeclaration(name, isFlow, ParseBlockStatements(), lineNumber);
             _functions[name] = declaration;
