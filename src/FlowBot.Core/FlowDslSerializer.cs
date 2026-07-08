@@ -188,7 +188,7 @@ public static class FlowDslSerializer
         }
 
         plan.Mode = string.IsNullOrWhiteSpace(document.Mode) ? "easy" : document.Mode;
-        plan.SourceText = parsed.FormattedSource;
+        plan.SourceText = NormalizeLineEndings(content);
 
         return plan;
     }
@@ -205,6 +205,11 @@ public static class FlowDslSerializer
         builder.Append(key);
         builder.Append(": ");
         builder.AppendLine((value ?? string.Empty).Replace("\r", " ").Replace("\n", " ").Trim());
+    }
+
+    private static string NormalizeLineEndings(string content)
+    {
+        return content.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
     }
 
     private static void WriteSteps(StringBuilder builder, IReadOnlyList<AutomationStep> steps, int indentLevel)
@@ -549,6 +554,7 @@ public static class FlowDslSerializer
 
     private sealed class Parser
     {
+        private readonly string _content;
         private readonly string[] _lines;
         private int _index;
         private readonly Dictionary<string, ScreenRegion> _constRegions = new(StringComparer.Ordinal);
@@ -558,7 +564,8 @@ public static class FlowDslSerializer
 
         public Parser(string content)
         {
-            _lines = content.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n').Split('\n');
+            _content = NormalizeLineEndings(content);
+            _lines = _content.Split('\n');
         }
 
         public FlowDslDocument ParseDocument()
@@ -567,6 +574,7 @@ public static class FlowDslSerializer
             {
                 var document = new FlowDslDocument();
                 ParseHeaders(document);
+                var bodyStartIndex = _index;
                 ParseTopLevelDeclarations();
                 if (!_functions.TryGetValue("main", out var mainFlow) || !mainFlow.IsFlow)
                 {
@@ -579,7 +587,7 @@ public static class FlowDslSerializer
                     Description = document.Description ?? string.Empty,
                     Steps = CompileFunction(mainFlow, new HashSet<string>(StringComparer.Ordinal))
                 };
-                document.BodyText = SerializeBody(_declarations);
+                document.BodyText = CaptureOriginalBodyText(bodyStartIndex);
                 document.EasySubset = AnalyzeEasySubset(_declarations);
                 return document;
             }
@@ -591,6 +599,16 @@ public static class FlowDslSerializer
             {
                 throw CreateDiagnostic(ex.Message);
             }
+        }
+
+        private string CaptureOriginalBodyText(int startLineIndex)
+        {
+            while (startLineIndex < _lines.Length && string.IsNullOrWhiteSpace(_lines[startLineIndex]))
+            {
+                startLineIndex++;
+            }
+
+            return startLineIndex >= _lines.Length ? string.Empty : string.Join("\n", _lines[startLineIndex..]);
         }
 
         private void ParseTopLevelDeclarations()

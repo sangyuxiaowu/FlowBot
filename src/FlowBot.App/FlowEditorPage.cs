@@ -430,7 +430,7 @@ public partial class FlowEditorPage : ContentPage
         compiled.ScreenshotImagePath = _currentPlan.ScreenshotImagePath;
         compiled.Mode = targetMode;
         compiled.SourceText = targetMode == "advanced"
-            ? parsed.FormattedSource
+            ? source
             : string.Empty;
         if (targetMode == "easy")
         {

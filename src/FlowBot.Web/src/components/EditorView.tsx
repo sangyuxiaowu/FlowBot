@@ -365,7 +365,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
         payload = parsed.plan;
         payload.id = currentPlanId;
         payload.mode = 'advanced';
-        payload.sourceText = parsed.formattedSource;
+        payload.sourceText = dslSource;
         payload.screenshotImagePath = currentPlan.screenshotImagePath || '';
       } else {
         payload.id = currentPlanId;
