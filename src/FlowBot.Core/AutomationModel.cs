@@ -10,7 +10,19 @@ public enum AutomationStepKind
     Tone,
     Vibrate,
     FindAndTap,
-    OcrBranchSwitch
+    OcrBranchSwitch,
+    LaunchApp,
+    SystemKey
+}
+
+public enum SystemKeyKind
+{
+    Back,
+    Home,
+    Recents,
+    Notifications,
+    QuickSettings,
+    PowerDialog
 }
 
 public enum ToneKind
@@ -60,7 +72,20 @@ public static class AutomationDisplayNames
             [AutomationStepKind.Tone] = "播放提示音",
             [AutomationStepKind.Vibrate] = "震动提醒",
             [AutomationStepKind.FindAndTap] = "查找并点击",
-            [AutomationStepKind.OcrBranchSwitch] = "OCR 多分支判断"
+            [AutomationStepKind.OcrBranchSwitch] = "OCR 多分支判断",
+            [AutomationStepKind.LaunchApp] = "启动应用",
+            [AutomationStepKind.SystemKey] = "发送系统按键"
+        };
+
+    private static readonly IReadOnlyDictionary<SystemKeyKind, string> SystemKeyKindNames =
+        new Dictionary<SystemKeyKind, string>
+        {
+            [SystemKeyKind.Back] = "返回",
+            [SystemKeyKind.Home] = "桌面",
+            [SystemKeyKind.Recents] = "最近任务",
+            [SystemKeyKind.Notifications] = "通知栏",
+            [SystemKeyKind.QuickSettings] = "快捷设置",
+            [SystemKeyKind.PowerDialog] = "电源菜单"
         };
 
     private static readonly IReadOnlyDictionary<ToneKind, string> ToneKindNames =
@@ -108,6 +133,8 @@ public static class AutomationDisplayNames
 
     public static IReadOnlyList<string> VibrationPatternDisplayNames { get; } = VibrationPatternNames.Values.ToList();
 
+    public static IReadOnlyList<string> SystemKeyKindDisplayNames { get; } = SystemKeyKindNames.Values.ToList();
+
     public static string ToDisplayName(AutomationStepKind kind) =>
         StepKindNames.TryGetValue(kind, out var name) ? name : kind.ToString();
 
@@ -122,6 +149,9 @@ public static class AutomationDisplayNames
 
     public static string ToDisplayName(VibrationPattern pattern) =>
         VibrationPatternNames.TryGetValue(pattern, out var name) ? name : pattern.ToString();
+
+    public static string ToDisplayName(SystemKeyKind kind) =>
+        SystemKeyKindNames.TryGetValue(kind, out var name) ? name : kind.ToString();
 
     public static AutomationStepKind ToStepKind(string? displayName)
     {
@@ -186,6 +216,19 @@ public static class AutomationDisplayNames
         }
 
         return VibrationPattern.Short;
+    }
+
+    public static SystemKeyKind ToSystemKeyKind(string? displayName)
+    {
+        foreach (var pair in SystemKeyKindNames)
+        {
+            if (string.Equals(pair.Value, displayName, StringComparison.Ordinal))
+            {
+                return pair.Key;
+            }
+        }
+
+        return SystemKeyKind.Back;
     }
 }
 
@@ -299,6 +342,14 @@ public sealed class AutomationStep
     public bool UseOcrDetection { get; set; } = true;
 
     public bool UseLastOcrMatchPoint { get; set; }
+
+    public string PackageName { get; set; } = string.Empty;
+
+    public string IntentAction { get; set; } = string.Empty;
+
+    public string IntentDataUri { get; set; } = string.Empty;
+
+    public SystemKeyKind SystemKeyKind { get; set; } = SystemKeyKind.Back;
 }
 
 public sealed class AutomationPlan

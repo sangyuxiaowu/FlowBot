@@ -88,7 +88,11 @@ const createDefaultStep = (name = '新步骤'): Step => ({
   overlapThresholdPercent: 70,
   storeLastOcrMatchPoint: true,
   useOcrDetection: true,
-  useLastOcrMatchPoint: false
+  useLastOcrMatchPoint: false,
+  packageName: '',
+  intentAction: '',
+  intentDataUri: '',
+  systemKeyKind: 0
 });
 
 const createDefaultOcrBranchCase = (name = '新分支'): OcrBranchCase => ({
@@ -802,6 +806,12 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
         targetStep.overlapThresholdPercent = targetStep.overlapThresholdPercent ?? 70;
         targetStep.storeLastOcrMatchPoint = true;
         targetStep.useOcrDetection = targetStep.useOcrDetection !== false;
+      } else if (k === StepKind.LaunchApp) {
+        targetStep.packageName = targetStep.packageName || '';
+        targetStep.intentAction = targetStep.intentAction || '';
+        targetStep.intentDataUri = targetStep.intentDataUri || '';
+      } else if (k === StepKind.SystemKey) {
+        targetStep.systemKeyKind = targetStep.systemKeyKind ?? 0;
       }
     }
 
@@ -2239,6 +2249,55 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
                       className="w-full text-xs font-semibold bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-2 py-1.5 focus:outline-none"
                     >
                       {bootstrap?.vibrationPatterns.map(opt => (
+                        <option key={opt.value} value={opt.value}>{opt.display}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                {currentStep.kind === StepKind.LaunchApp && (
+                  <div className="space-y-3 bg-slate-950/40 p-4 border border-slate-800 rounded-2xl">
+                    <div className="space-y-1">
+                      <label className="text-xs font-extrabold text-slate-500">目标包名</label>
+                      <input
+                        value={currentStep.packageName || ''}
+                        onChange={(e) => handleUpdateStepField('packageName', e.target.value)}
+                        placeholder="例如: com.android.settings"
+                        className="w-full text-xs font-bold bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none placeholder:text-slate-700"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-extrabold text-slate-500">Intent Action</label>
+                      <input
+                        value={currentStep.intentAction || ''}
+                        onChange={(e) => handleUpdateStepField('intentAction', e.target.value)}
+                        placeholder="可选，例如: android.intent.action.VIEW"
+                        className="w-full text-xs font-bold bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none placeholder:text-slate-700"
+                      />
+                    </div>
+
+                    <div className="space-y-1">
+                      <label className="text-xs font-extrabold text-slate-500">Intent Data Uri</label>
+                      <input
+                        value={currentStep.intentDataUri || ''}
+                        onChange={(e) => handleUpdateStepField('intentDataUri', e.target.value)}
+                        placeholder="可选，例如: package:com.android.settings"
+                        className="w-full text-xs font-bold bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-2.5 py-1.5 focus:outline-none placeholder:text-slate-700"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {currentStep.kind === StepKind.SystemKey && (
+                  <div className="space-y-1 bg-slate-950/40 p-4 border border-slate-800 rounded-2xl">
+                    <label className="text-xs font-extrabold text-slate-500">系统按键类型</label>
+                    <select
+                      value={currentStep.systemKeyKind ?? 0}
+                      onChange={(e) => handleUpdateStepField('systemKeyKind', parseInt(e.target.value, 10))}
+                      className="w-full text-xs font-semibold bg-slate-950 border border-slate-800 text-slate-200 rounded-lg px-2 py-1.5 focus:outline-none"
+                    >
+                      {bootstrap?.systemKeyKinds.map(opt => (
                         <option key={opt.value} value={opt.value}>{opt.display}</option>
                       ))}
                     </select>

@@ -281,7 +281,8 @@ public sealed class RemoteEditorServer : IDisposable
                 recognitionModes,
                 ocrRecognitionModes = recognitionModes.Where(option => option.Value == (int)TextRecognitionMode.PpOcrV6Small).ToList(),
                 toneKinds = CreateEnumOptions<ToneKind>(AutomationDisplayNames.ToDisplayName),
-                vibrationPatterns = CreateEnumOptions<VibrationPattern>(AutomationDisplayNames.ToDisplayName)
+                vibrationPatterns = CreateEnumOptions<VibrationPattern>(AutomationDisplayNames.ToDisplayName),
+                systemKeyKinds = CreateEnumOptions<SystemKeyKind>(AutomationDisplayNames.ToDisplayName)
             }, cancellationToken);
             return;
         }

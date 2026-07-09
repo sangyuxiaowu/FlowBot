@@ -19,6 +19,10 @@ public interface IAutomationRuntime
     Task PlayToneAsync(int durationMilliseconds, bool useSystemTone, ToneKind toneKind, CancellationToken cancellationToken);
 
     Task VibrateAsync(VibrationPattern pattern, int durationMilliseconds, CancellationToken cancellationToken);
+
+    Task LaunchAppAsync(string packageName, string? action, string? dataUri, CancellationToken cancellationToken);
+
+    Task SendSystemKeyAsync(SystemKeyKind systemKeyKind, CancellationToken cancellationToken);
 }
 
 public interface IAutomationRuntimeDiagnostics
@@ -123,6 +127,16 @@ public sealed class AutomationPlanRunner
                     AddDetail(details, $"[{step.Name}] 已执行{AutomationDisplayNames.ToDisplayName(step.VibrationPattern)}。");
                     break;
 
+                case AutomationStepKind.LaunchApp:
+                    await runtime.LaunchAppAsync(step.PackageName, step.IntentAction, step.IntentDataUri, cancellationToken);
+                    AddDetail(details, $"[{step.Name}] 已启动应用：包名={step.PackageName}，Action={step.IntentAction}，Data={step.IntentDataUri}。");
+                    break;
+
+                case AutomationStepKind.SystemKey:
+                    await runtime.SendSystemKeyAsync(step.SystemKeyKind, cancellationToken);
+                    AddDetail(details, $"[{step.Name}] 已发送系统按键：{AutomationDisplayNames.ToDisplayName(step.SystemKeyKind)}。");
+                    break;
+
                 default:
                     throw new InvalidOperationException($"不支持的步骤类型：{step.Kind}");
             }
@@ -196,6 +210,16 @@ public sealed class AutomationPlanRunner
                 case AutomationStepKind.Vibrate:
                     await runtime.VibrateAsync(step.VibrationPattern, step.DurationMilliseconds, cancellationToken);
                     AddDetail(details, $"已执行{AutomationDisplayNames.ToDisplayName(step.VibrationPattern)}。");
+                    break;
+
+                case AutomationStepKind.LaunchApp:
+                    await runtime.LaunchAppAsync(step.PackageName, step.IntentAction, step.IntentDataUri, cancellationToken);
+                    AddDetail(details, $"已启动应用：包名={step.PackageName}，Action={step.IntentAction}，Data={step.IntentDataUri}。");
+                    break;
+
+                case AutomationStepKind.SystemKey:
+                    await runtime.SendSystemKeyAsync(step.SystemKeyKind, cancellationToken);
+                    AddDetail(details, $"已发送系统按键：{AutomationDisplayNames.ToDisplayName(step.SystemKeyKind)}。");
                     break;
 
                 default:

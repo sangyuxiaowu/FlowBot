@@ -2,6 +2,7 @@ using Android.AccessibilityServices;
 using Android.App;
 using Android.Content;
 using Android.Graphics;
+using Android.Provider;
 using Android.Views;
 using Android.Views.Accessibility;
 using FlowBot.Core;
@@ -136,6 +137,76 @@ public class FlowBotAccessibilityService : AccessibilityService
         var gesture = builder.Build()
             ?? throw new InvalidOperationException("无法创建滑动手势。");
         return DispatchGestureAsync(gesture, cancellationToken);
+    }
+
+    public Task SendSystemKeyAsync(SystemKeyKind systemKeyKind, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var completed = PerformGlobalAction(MapGlobalAction(systemKeyKind));
+        if (!completed)
+        {
+            throw new InvalidOperationException($"系统拒绝执行按键动作：{AutomationDisplayNames.ToDisplayName(systemKeyKind)}。");
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task LaunchAppAsync(string packageName, string? action, string? dataUri, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (string.IsNullOrWhiteSpace(packageName))
+        {
+            throw new InvalidOperationException("启动应用时包名不能为空。");
+        }
+
+        var context = Android.App.Application.Context;
+        var intent = BuildLaunchIntent(context, packageName.Trim(), action, dataUri);
+        intent.AddFlags(ActivityFlags.NewTask | ActivityFlags.ResetTaskIfNeeded);
+        context.StartActivity(intent);
+        return Task.CompletedTask;
+    }
+
+    private static Intent BuildLaunchIntent(Context context, string packageName, string? action, string? dataUri)
+    {
+        Intent? intent = null;
+        var hasAction = !string.IsNullOrWhiteSpace(action);
+        var hasDataUri = !string.IsNullOrWhiteSpace(dataUri);
+
+        if (hasAction || hasDataUri)
+        {
+            intent = new Intent(string.IsNullOrWhiteSpace(action) ? Intent.ActionView : action!.Trim());
+            if (hasDataUri)
+            {
+                intent.SetData(Android.Net.Uri.Parse(dataUri!.Trim()));
+            }
+
+            intent.SetPackage(packageName);
+        }
+        else
+        {
+            intent = context.PackageManager?.GetLaunchIntentForPackage(packageName);
+        }
+
+        if (intent is null)
+        {
+            throw new InvalidOperationException($"未找到可启动的应用：{packageName}。");
+        }
+
+        return intent;
+    }
+
+    private static GlobalAction MapGlobalAction(SystemKeyKind systemKeyKind)
+    {
+        return systemKeyKind switch
+        {
+            SystemKeyKind.Home => GlobalAction.Home,
+            SystemKeyKind.Recents => GlobalAction.Recents,
+            SystemKeyKind.Notifications => GlobalAction.Notifications,
+            SystemKeyKind.QuickSettings => GlobalAction.QuickSettings,
+            SystemKeyKind.PowerDialog => GlobalAction.PowerDialog,
+            _ => GlobalAction.Back
+        };
     }
 
     private Task DispatchGestureAsync(GestureDescription gesture, CancellationToken cancellationToken)

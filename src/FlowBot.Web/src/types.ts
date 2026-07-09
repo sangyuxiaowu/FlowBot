@@ -44,6 +44,10 @@ export interface Step {
   storeLastOcrMatchPoint?: boolean;
   useOcrDetection?: boolean;
   useLastOcrMatchPoint?: boolean;
+  packageName?: string;
+  intentAction?: string;
+  intentDataUri?: string;
+  systemKeyKind?: number;
 }
 
 export interface Plan {
@@ -69,6 +73,7 @@ export interface BootstrapInfo {
   matchModes: OptionItem[];
   toneKinds: OptionItem[];
   vibrationPatterns: OptionItem[];
+  systemKeyKinds: OptionItem[];
 }
 
 export interface LogDetail {
@@ -123,5 +128,7 @@ export enum StepKind {
   Tone = 5,
   Vibrate = 6,
   FindTap = 7,
-  OcrSwitch = 8
+  OcrSwitch = 8,
+  LaunchApp = 9,
+  SystemKey = 10
 }

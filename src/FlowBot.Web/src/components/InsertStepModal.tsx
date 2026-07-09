@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { 
   X, Plus, Code, HelpCircle, Pointer, RefreshCw, ArrowLeftRight, Play, 
   Volume2, Activity, Search, FileText, Settings, Compass, ChevronRight, Layers,
-  Crosshair, Scan
+  Crosshair, Scan, Smartphone, CornerDownLeft
 } from 'lucide-react';
 import { Step, StepKind, BootstrapInfo, OcrBranchCase } from '../types';
 import { apiService } from '../apiService';
@@ -54,6 +54,10 @@ export function InsertStepModal({
   const [useSystemTone, setUseSystemTone] = useState(true);
   const [toneKind, setToneKind] = useState<number>(0);
   const [vibrationPattern, setVibrationPattern] = useState<number>(0);
+  const [packageName, setPackageName] = useState('com.android.settings');
+  const [intentAction, setIntentAction] = useState('');
+  const [intentDataUri, setIntentDataUri] = useState('');
+  const [systemKeyKind, setSystemKeyKind] = useState<number>(0);
 
   // OcrSwitch branch lists
   const [ocrBranches, setOcrBranches] = useState<OcrBranchCase[]>([
@@ -285,6 +289,12 @@ export function InsertStepModal({
       case StepKind.OcrSwitch:
         setName('OCR多分支判断');
         break;
+      case StepKind.LaunchApp:
+        setName('启动应用');
+        break;
+      case StepKind.SystemKey:
+        setName('发送系统按键');
+        break;
     }
   };
 
@@ -394,6 +404,12 @@ export function InsertStepModal({
         } else {
           step.defaultSteps = [];
         }
+      } else if (selectedKind === StepKind.LaunchApp) {
+        step.packageName = packageName;
+        step.intentAction = intentAction || undefined;
+        step.intentDataUri = intentDataUri || undefined;
+      } else if (selectedKind === StepKind.SystemKey) {
+        step.systemKeyKind = systemKeyKind;
       }
 
       // 2. Render plan DSL on the server
@@ -462,7 +478,9 @@ export function InsertStepModal({
     { kind: StepKind.OcrSwitch, label: 'OCR 多分支多判定 (OcrSwitch)', icon: Layers, desc: '识别多个区域文本或同一区域多个文本分支' },
     { kind: StepKind.Repeat, label: '循环结构 (Repeat)', icon: RefreshCw, desc: '重复执行子步骤直至达到条件或最大上限' },
     { kind: StepKind.Tone, label: '播音效 (Tone)', icon: Volume2, desc: '通过蜂鸣器播放设备提示音' },
-    { kind: StepKind.Vibrate, label: '震动器 (Vibrate)', icon: Activity, desc: '触发设备马达按特定节奏振动' }
+    { kind: StepKind.Vibrate, label: '震动器 (Vibrate)', icon: Activity, desc: '触发设备马达按特定节奏振动' },
+    { kind: StepKind.LaunchApp, label: '启动应用 (LaunchApp)', icon: Smartphone, desc: '根据包名拉起应用，并可附带 Intent 参数' },
+    { kind: StepKind.SystemKey, label: '系统按键 (SystemKey)', icon: CornerDownLeft, desc: '发送返回、桌面、最近任务、菜单等系统按键' }
   ];
 
   return (
@@ -939,6 +957,58 @@ export function InsertStepModal({
                             <option value={2}>持续长震动 (Continuous Long)</option>
                           </>
                         )}
+                      </select>
+                    </div>
+                  </div>
+                )}
+
+                {selectedKind === StepKind.LaunchApp && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 gap-1.5">
+                      <label className="text-[11px] font-black text-slate-400 tracking-wider font-mono">应用包名</label>
+                      <input
+                        type="text"
+                        value={packageName}
+                        onChange={(e) => setPackageName(e.target.value)}
+                        className="w-full text-xs font-semibold bg-slate-950/50 border border-slate-800 focus:border-sky-500/80 text-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none transition-all"
+                        placeholder="例如: com.android.settings"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 gap-1.5">
+                      <label className="text-[11px] font-black text-slate-400 tracking-wider font-mono">Intent Action</label>
+                      <input
+                        type="text"
+                        value={intentAction}
+                        onChange={(e) => setIntentAction(e.target.value)}
+                        className="w-full text-xs font-semibold bg-slate-950/50 border border-slate-800 focus:border-sky-500/80 text-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none transition-all"
+                        placeholder="可选，例如: android.intent.action.VIEW"
+                      />
+                    </div>
+                    <div className="grid grid-cols-1 gap-1.5">
+                      <label className="text-[11px] font-black text-slate-400 tracking-wider font-mono">Intent Data Uri</label>
+                      <input
+                        type="text"
+                        value={intentDataUri}
+                        onChange={(e) => setIntentDataUri(e.target.value)}
+                        className="w-full text-xs font-semibold bg-slate-950/50 border border-slate-800 focus:border-sky-500/80 text-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none transition-all"
+                        placeholder="可选，例如: package:com.android.settings"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {selectedKind === StepKind.SystemKey && (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 gap-1.5">
+                      <label className="text-[11px] font-black text-slate-400 tracking-wider font-mono">系统按键类型</label>
+                      <select
+                        value={systemKeyKind}
+                        onChange={(e) => setSystemKeyKind(Number(e.target.value))}
+                        className="w-full text-xs font-bold bg-slate-950/50 border border-slate-800 focus:border-sky-500/80 text-slate-200 rounded-xl px-3.5 py-2.5 focus:outline-none transition-all"
+                      >
+                        {bootstrap?.systemKeyKinds.map(sk => (
+                          <option key={sk.value} value={sk.value}>{sk.display}</option>
+                        ))}
                       </select>
                     </div>
                   </div>

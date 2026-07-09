@@ -331,6 +331,20 @@ public static class FlowDslSerializer
                 builder.Append(indent).AppendLine("}");
                 break;
 
+            case AutomationStepKind.LaunchApp:
+                builder.Append(indent).Append("launchApp({ packageName: ")
+                    .Append(Quote(step.PackageName))
+                    .Append(", action: ").Append(Quote(step.IntentAction))
+                    .Append(", dataUri: ").Append(Quote(step.IntentDataUri))
+                    .AppendLine(" })");
+                break;
+
+            case AutomationStepKind.SystemKey:
+                builder.Append(indent).Append("systemKey(")
+                    .Append(Quote(step.SystemKeyKind.ToString()))
+                    .AppendLine(")");
+                break;
+
             default:
                 throw new InvalidOperationException($"暂不支持将步骤类型 {step.Kind} 导出为 DSL。");
         }
@@ -743,7 +757,9 @@ public static class FlowDslSerializer
                     || line.StartsWith("delay(", StringComparison.Ordinal)
                     || line.StartsWith("tone(", StringComparison.Ordinal)
                     || line.StartsWith("vibrate(", StringComparison.Ordinal)
-                    || line.StartsWith("findAndTap(", StringComparison.Ordinal))
+                    || line.StartsWith("findAndTap(", StringComparison.Ordinal)
+                    || line.StartsWith("launchApp(", StringComparison.Ordinal)
+                    || line.StartsWith("systemKey(", StringComparison.Ordinal))
                 {
                     statements.Add(new StepStatement(ParseSingleStep(), _index + 1));
                     continue;
@@ -857,6 +873,20 @@ public static class FlowDslSerializer
             if (line.StartsWith("findAndTap(", StringComparison.Ordinal))
             {
                 var step = ParseFindAndTap(line);
+                _index++;
+                return step;
+            }
+
+            if (line.StartsWith("launchApp(", StringComparison.Ordinal))
+            {
+                var step = ParseLaunchApp(line);
+                _index++;
+                return step;
+            }
+
+            if (line.StartsWith("systemKey(", StringComparison.Ordinal))
+            {
+                var step = ParseSystemKey(line);
                 _index++;
                 return step;
             }
@@ -1083,6 +1113,34 @@ public static class FlowDslSerializer
                 FindClassName = ParseString(map["className"]),
                 RecognitionMode = ParseEnum<TextRecognitionMode>(map["recognition"]),
                 FindTimeoutMilliseconds = ParseInt(map["timeoutMs"])
+            };
+        }
+
+        private AutomationStep ParseLaunchApp(string line)
+        {
+            var body = ExtractSuffix(line, "launchApp(", ")").Trim();
+            var map = ParseObject(body);
+            map.TryGetValue("action", out var actionValue);
+            map.TryGetValue("dataUri", out var dataUriValue);
+
+            return new AutomationStep
+            {
+                Name = "启动应用",
+                Kind = AutomationStepKind.LaunchApp,
+                PackageName = ParseString(map["packageName"]),
+                IntentAction = actionValue is null ? string.Empty : ParseString(actionValue),
+                IntentDataUri = dataUriValue is null ? string.Empty : ParseString(dataUriValue)
+            };
+        }
+
+        private AutomationStep ParseSystemKey(string line)
+        {
+            var args = ParseCallArguments(line, "systemKey(", ")");
+            return new AutomationStep
+            {
+                Name = "发送系统按键",
+                Kind = AutomationStepKind.SystemKey,
+                SystemKeyKind = ParseEnum<SystemKeyKind>(args[0])
             };
         }
 

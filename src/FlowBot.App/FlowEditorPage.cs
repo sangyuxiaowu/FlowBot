@@ -62,11 +62,13 @@ public partial class FlowEditorPage : ContentPage
         _ocrCaseMatchModePicker.ItemsSource = AutomationDisplayNames.MatchModeDisplayNames.ToList();
         _toneKindPicker.ItemsSource = AutomationDisplayNames.ToneKindDisplayNames.ToList();
         _vibrationPatternPicker.ItemsSource = AutomationDisplayNames.VibrationPatternDisplayNames.ToList();
+        _systemKeyKindPicker.ItemsSource = AutomationDisplayNames.SystemKeyKindDisplayNames.ToList();
         _stepKindPicker.SelectedIndex = 0;
         _textRecognitionModePicker.SelectedIndex = 0;
         _matchModePicker.SelectedIndex = 0;
         _toneKindPicker.SelectedIndex = 0;
         _vibrationPatternPicker.SelectedIndex = 0;
+        _systemKeyKindPicker.SelectedIndex = 0;
         UpdateStepFieldVisibility();
         RefreshBranchList();
         RefreshLoopList();
@@ -1656,6 +1658,8 @@ public partial class FlowEditorPage : ContentPage
         _regionEditor.IsVisible = kind is AutomationStepKind.TextCondition or AutomationStepKind.RepeatUntilText or AutomationStepKind.FindAndTap or AutomationStepKind.OcrBranchSwitch;
         _textMatchEditor.IsVisible = kind is AutomationStepKind.TextCondition or AutomationStepKind.RepeatUntilText;
         _findTapSearchEditor.IsVisible = kind == AutomationStepKind.FindAndTap;
+        _launchAppEditor.IsVisible = kind == AutomationStepKind.LaunchApp;
+        _systemKeyEditor.IsVisible = kind == AutomationStepKind.SystemKey;
         _ocrSwitchEditor.IsVisible = kind == AutomationStepKind.OcrBranchSwitch;
         _loopSettingsEditor.IsVisible = kind == AutomationStepKind.RepeatUntilText;
         _swipeEditor.IsVisible = kind == AutomationStepKind.Swipe;
@@ -1712,6 +1716,8 @@ public partial class FlowEditorPage : ContentPage
             AutomationStepKind.Vibrate => $"{step.Name} | {kindName}：{AutomationDisplayNames.ToDisplayName(step.VibrationPattern)}，{step.DurationMilliseconds}ms",
             AutomationStepKind.FindAndTap => $"{step.Name} | {kindName}：{AutomationDisplayNames.ToDisplayName(step.RecognitionMode)}，类名={step.FindClassName}，文本/描述={step.FindText}，区域({step.Region.Left},{step.Region.Top},{step.Region.Width},{step.Region.Height})，超时 {step.FindTimeoutMilliseconds}ms",
             AutomationStepKind.OcrBranchSwitch => $"{step.Name} | {kindName}：{AutomationDisplayNames.ToDisplayName(step.RecognitionMode)}，区域({step.Region.Left},{step.Region.Top},{step.Region.Width},{step.Region.Height})，分支 {step.OcrBranches.Count} 个，默认 {step.DefaultSteps.Count} 步，阈值 {step.OverlapThresholdPercent}% ，DET={(step.UseOcrDetection ? "开" : "关")}",
+            AutomationStepKind.LaunchApp => $"{step.Name} | {kindName}：包名={step.PackageName}，Action={step.IntentAction}，Data={step.IntentDataUri}",
+            AutomationStepKind.SystemKey => $"{step.Name} | {kindName}：{AutomationDisplayNames.ToDisplayName(step.SystemKeyKind)}",
             _ => step.Name
         };
     }
@@ -1732,6 +1738,8 @@ public partial class FlowEditorPage : ContentPage
             AutomationStepKind.Vibrate => $"{kindName} · {AutomationDisplayNames.ToDisplayName(step.VibrationPattern)} · {step.DurationMilliseconds}ms",
             AutomationStepKind.FindAndTap => $"{kindName} · {AutomationDisplayNames.ToDisplayName(step.RecognitionMode)} · 类名={step.FindClassName} · 文本/描述={step.FindText} · 区域 {step.Region.Left},{step.Region.Top},{step.Region.Width},{step.Region.Height} · 超时 {step.FindTimeoutMilliseconds}ms",
             AutomationStepKind.OcrBranchSwitch => $"{kindName} · {AutomationDisplayNames.ToDisplayName(step.RecognitionMode)} · 区域 {step.Region.Left},{step.Region.Top},{step.Region.Width},{step.Region.Height} · 分支 {step.OcrBranches.Count} 个 · 默认 {step.DefaultSteps.Count} 步 · 阈值 {step.OverlapThresholdPercent}% · DET={(step.UseOcrDetection ? "开" : "关")}",
+            AutomationStepKind.LaunchApp => $"{kindName} · 包名={step.PackageName} · Action={step.IntentAction} · Data={step.IntentDataUri}",
+            AutomationStepKind.SystemKey => $"{kindName} · {AutomationDisplayNames.ToDisplayName(step.SystemKeyKind)}",
             _ => kindName
         };
     }
@@ -1761,9 +1769,13 @@ public partial class FlowEditorPage : ContentPage
         _useLastOcrMatchPointSwitch.IsToggled = step.UseLastOcrMatchPoint;
         SetPickerValue(_toneKindPicker, AutomationDisplayNames.ToDisplayName(step.ToneKind));
         SetPickerValue(_vibrationPatternPicker, AutomationDisplayNames.ToDisplayName(step.VibrationPattern));
+        SetPickerValue(_systemKeyKindPicker, AutomationDisplayNames.ToDisplayName(step.SystemKeyKind));
         _findClassNameEntry.Text = step.FindClassName;
         _findTextEntry.Text = step.FindText;
         _findTimeoutEntry.Text = step.FindTimeoutMilliseconds.ToString();
+        _packageNameEntry.Text = step.PackageName;
+        _intentActionEntry.Text = step.IntentAction;
+        _intentDataUriEntry.Text = step.IntentDataUri;
         _overlapThresholdEntry.Text = step.OverlapThresholdPercent.ToString();
         _useOcrDetectionSwitch.IsToggled = step.UseOcrDetection;
     }
@@ -1789,9 +1801,13 @@ public partial class FlowEditorPage : ContentPage
         _useLastOcrMatchPointSwitch.IsToggled = false;
         _toneKindPicker.SelectedIndex = 0;
         _vibrationPatternPicker.SelectedIndex = 0;
+        _systemKeyKindPicker.SelectedIndex = 0;
         _findClassNameEntry.Text = string.Empty;
         _findTextEntry.Text = string.Empty;
         _findTimeoutEntry.Text = "3000";
+        _packageNameEntry.Text = string.Empty;
+        _intentActionEntry.Text = string.Empty;
+        _intentDataUriEntry.Text = string.Empty;
         _overlapThresholdEntry.Text = "70";
         _useOcrDetectionSwitch.IsToggled = true;
         _stepKindPicker.SelectedIndex = 0;
@@ -1811,6 +1827,7 @@ public partial class FlowEditorPage : ContentPage
             UseSystemTone = _useSystemToneSwitch.IsToggled,
             ToneKind = GetSelectedToneKind(),
             VibrationPattern = GetSelectedVibrationPattern(),
+            SystemKeyKind = GetSelectedSystemKeyKind(),
             UseLastOcrMatchPoint = _useLastOcrMatchPointSwitch.IsToggled
         };
 
@@ -1890,6 +1907,18 @@ public partial class FlowEditorPage : ContentPage
                 step.OverlapThresholdPercent = Math.Clamp(ParseOrDefault(_overlapThresholdEntry.Text, 70), 0, 100);
                 step.StoreLastOcrMatchPoint = true;
                 step.UseOcrDetection = _useOcrDetectionSwitch.IsToggled;
+                break;
+            case AutomationStepKind.LaunchApp:
+                step.PackageName = _packageNameEntry.Text?.Trim() ?? string.Empty;
+                step.IntentAction = _intentActionEntry.Text?.Trim() ?? string.Empty;
+                step.IntentDataUri = _intentDataUriEntry.Text?.Trim() ?? string.Empty;
+                if (string.IsNullOrWhiteSpace(step.PackageName))
+                {
+                    throw new InvalidOperationException("启动应用时包名不能为空。");
+                }
+
+                break;
+            case AutomationStepKind.SystemKey:
                 break;
         }
 
@@ -2007,6 +2036,11 @@ public partial class FlowEditorPage : ContentPage
     private VibrationPattern GetSelectedVibrationPattern()
     {
         return AutomationDisplayNames.ToVibrationPattern(_vibrationPatternPicker.SelectedItem as string);
+    }
+
+    private SystemKeyKind GetSelectedSystemKeyKind()
+    {
+        return AutomationDisplayNames.ToSystemKeyKind(_systemKeyKindPicker.SelectedItem as string);
     }
 
     private static void SetPickerValue(Picker picker, string value)

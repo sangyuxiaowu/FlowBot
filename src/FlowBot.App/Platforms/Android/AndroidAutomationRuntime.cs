@@ -622,6 +622,18 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         return Task.Delay((int)Math.Min(int.MaxValue, timings.Sum()), cancellationToken);
     }
 
+    public Task LaunchAppAsync(string packageName, string? action, string? dataUri, CancellationToken cancellationToken)
+    {
+        var service = RequireService();
+        return service.LaunchAppAsync(packageName, action, dataUri, cancellationToken);
+    }
+
+    public Task SendSystemKeyAsync(SystemKeyKind systemKeyKind, CancellationToken cancellationToken)
+    {
+        var service = RequireService();
+        return service.SendSystemKeyAsync(systemKeyKind, cancellationToken);
+    }
+
     private static Tone MapTone(ToneKind toneKind)
     {
         return toneKind switch

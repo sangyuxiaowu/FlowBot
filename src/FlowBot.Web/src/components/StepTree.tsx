@@ -22,7 +22,7 @@ function partsDepth(path: string): number {
 }
 
 // Helper custom step detail text lines
-function getStepSummaryLabel(step: Step): string {
+function getStepSummaryLabel(step: Step, bootstrap: BootstrapInfo | null): string {
   if (step.kind === StepKind.Tap) {
     return step.useLastOcrMatchPoint 
       ? '点击上次 OCR 命中的锚定点' 
@@ -39,6 +39,13 @@ function getStepSummaryLabel(step: Step): string {
   }
   if (step.kind === StepKind.OcrSwitch) {
     return `智能多分支匹配 (${(step.ocrBranches || []).length} 规则, 阈值 ${step.overlapThresholdPercent || 70}%)`;
+  }
+  if (step.kind === StepKind.LaunchApp) {
+    return `启动应用: ${step.packageName || '未填写包名'}${step.intentAction ? ` / ${step.intentAction}` : ''}`;
+  }
+  if (step.kind === StepKind.SystemKey) {
+    const keyName = bootstrap?.systemKeyKinds.find(x => x.value === (step.systemKeyKind ?? 0))?.display || `键值 ${step.systemKeyKind ?? 0}`;
+    return `系统按键: ${keyName}`;
   }
   return `延时延迟时间: ${step.durationMilliseconds || 300} ms`;
 }
@@ -220,7 +227,7 @@ export default function StepTree({
                 </div>
 
                 <p className="text-[11px] text-slate-500 font-medium truncate mb-2 leading-none font-sans">
-                  {getStepSummaryLabel(step)}
+                  {getStepSummaryLabel(step, bootstrap)}
                 </p>
 
                 {collapsedSteps[idx] && hasChildren && (
