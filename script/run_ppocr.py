@@ -379,15 +379,26 @@ def recognize_crop(session: ort.InferenceSession, crop: Image.Image, characters:
     return ctc_greedy_decode(logits, chars)
 
 
+def load_label_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    candidates = (
+        Path("C:/Windows/Fonts/msyh.ttc"),
+        Path("C:/Windows/Fonts/simhei.ttf"),
+        Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
+        Path("/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc"),
+        Path("/System/Library/Fonts/PingFang.ttc"),
+    )
+    for path in candidates:
+        if path.exists():
+            return ImageFont.truetype(str(path), size)
+    return ImageFont.load_default()
+
+
 def create_comparison_image(image: Image.Image, results: list[dict[str, object]]) -> Image.Image:
     source = image.convert("RGB")
     width, height = source.size
     board = Image.new("RGB", (width, height), "white")
     draw = ImageDraw.Draw(board)
-    try:
-        font = ImageFont.truetype("arial.ttf", 18)
-    except OSError:
-        font = ImageFont.load_default()
+    font = load_label_font(18)
 
     for index, item in enumerate(results, start=1):
         points = [tuple(point) for point in item["points"]]
