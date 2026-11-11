@@ -49,7 +49,7 @@ public class FlowBotAccessibilityService : AccessibilityService
 
     public string GetTextInRegion(ScreenRegion region)
     {
-        var root = RootInActiveWindow ?? throw new InvalidOperationException("当前没有可读取的活动窗口。");
+        using var root = RootInActiveWindow ?? throw new InvalidOperationException("当前没有可读取的活动窗口。");
         var values = new List<string>();
         CollectText(root, region, values);
         return string.Join(" ", values.Distinct(StringComparer.OrdinalIgnoreCase));
@@ -57,13 +57,13 @@ public class FlowBotAccessibilityService : AccessibilityService
 
     public AccessibilityNodeSnapshot GetNodeTree()
     {
-        var root = RootInActiveWindow ?? throw new InvalidOperationException("当前没有可读取的活动窗口。");
+        using var root = RootInActiveWindow ?? throw new InvalidOperationException("当前没有可读取的活动窗口。");
         return SnapshotNode(root, 0);
     }
 
     public bool TryFindFirstNode(ScreenRegion region, string? className, string? text, out AccessibilityNodeSnapshot match)
     {
-        var root = RootInActiveWindow ?? throw new InvalidOperationException("当前没有可读取的活动窗口。");
+        using var root = RootInActiveWindow ?? throw new InvalidOperationException("当前没有可读取的活动窗口。");
         return TryFindFirstNode(root, region, className, text, out match);
     }
 
@@ -209,10 +209,11 @@ public class FlowBotAccessibilityService : AccessibilityService
         };
     }
 
-    private Task DispatchGestureAsync(GestureDescription gesture, CancellationToken cancellationToken)
+    private async Task DispatchGestureAsync(GestureDescription gesture, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
+        using var registration = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
 
         var dispatched = DispatchGesture(gesture, new GestureCallback(
             () => completion.TrySetResult(),
@@ -223,12 +224,12 @@ public class FlowBotAccessibilityService : AccessibilityService
             completion.TrySetException(new InvalidOperationException("系统拒绝执行自动化手势。"));
         }
 
-        return completion.Task;
+        await completion.Task;
     }
 
     private static void CollectText(AccessibilityNodeInfo node, ScreenRegion region, ICollection<string> values)
     {
-        var bounds = new Android.Graphics.Rect();
+        using var bounds = new Android.Graphics.Rect();
         node.GetBoundsInScreen(bounds);
 
         if (region.Intersects(bounds.Left, bounds.Top, bounds.Right, bounds.Bottom))
@@ -248,7 +249,7 @@ public class FlowBotAccessibilityService : AccessibilityService
 
         for (var index = 0; index < node.ChildCount; index++)
         {
-            var child = node.GetChild(index);
+            using var child = node.GetChild(index);
             if (child is null)
             {
                 continue;
@@ -257,14 +258,14 @@ public class FlowBotAccessibilityService : AccessibilityService
         }
     }
 
-    private static AccessibilityNodeSnapshot SnapshotNode(AccessibilityNodeInfo node, int depth)
+    private static AccessibilityNodeSnapshot SnapshotNode(AccessibilityNodeInfo node, int depth, bool includeChildren = true)
     {
-        var bounds = new Android.Graphics.Rect();
+        using var bounds = new Android.Graphics.Rect();
         node.GetBoundsInScreen(bounds);
         var children = new List<AccessibilityNodeSnapshot>();
-        for (var index = 0; index < node.ChildCount; index++)
+        for (var index = 0; includeChildren && index < node.ChildCount; index++)
         {
-            var child = node.GetChild(index);
+            using var child = node.GetChild(index);
             if (child is null)
             {
                 continue;
@@ -297,19 +298,19 @@ public class FlowBotAccessibilityService : AccessibilityService
 
     private static bool TryFindFirstNode(AccessibilityNodeInfo node, ScreenRegion region, string? className, string? text, out AccessibilityNodeSnapshot match)
     {
-        var bounds = new Android.Graphics.Rect();
+        using var bounds = new Android.Graphics.Rect();
         node.GetBoundsInScreen(bounds);
         if (IsInSearchRegion(region, bounds)
             && Matches(className, node.ClassName?.ToString())
             && MatchesNodeText(text, node))
         {
-            match = SnapshotNode(node, 0);
+            match = SnapshotNode(node, 0, false);
             return true;
         }
 
         for (var index = 0; index < node.ChildCount; index++)
         {
-            var child = node.GetChild(index);
+            using var child = node.GetChild(index);
             if (child is null)
             {
                 continue;
@@ -399,7 +400,11 @@ public class FlowBotAccessibilityService : AccessibilityService
         {
             try
             {
-                completion.TrySetResult(CopyScreenshotBitmap(screenshot));
+                var bitmap = CopyScreenshotBitmap(screenshot);
+                if (!completion.TrySetResult(bitmap))
+                {
+                    bitmap.Dispose();
+                }
             }
             catch (Exception ex)
             {
@@ -411,7 +416,7 @@ public class FlowBotAccessibilityService : AccessibilityService
         private static Bitmap CopyScreenshotBitmap(ScreenshotResult screenshot)
         {
             using var hardwareBuffer = screenshot.HardwareBuffer;
-            var bitmap = Bitmap.WrapHardwareBuffer(hardwareBuffer, screenshot.ColorSpace)
+            using var bitmap = Bitmap.WrapHardwareBuffer(hardwareBuffer, screenshot.ColorSpace)
                 ?? throw new InvalidOperationException("无法从系统截图创建位图。");
             return bitmap.Copy(Bitmap.Config.Argb8888!, false)
                 ?? throw new InvalidOperationException("无法复制系统截图位图。");

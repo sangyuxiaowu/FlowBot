@@ -229,6 +229,8 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
   // Background Loading States
   const [loading, setLoading] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
+  const [startingPlanId, setStartingPlanId] = useState<string | null>(null);
+  const executionRequestPending = useRef(false);
   const [capturing, setCapturing] = useState<boolean>(false);
   const [loadingNodeTree, setLoadingNodeTree] = useState<boolean>(false);
   const [testingStep, setTestingStep] = useState<boolean>(false);
@@ -244,21 +246,30 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
 
   // Canvas Drag & Draw Coord States
   const [dragState, setDragState] = useState<{
+    pointerId: number;
     mode: 'tap' | 'swipe' | 'region';
     start: { x: number; y: number };
     last: { x: number; y: number };
   } | null>(null);
 
+  const canvasDragRef = useRef<typeof dragState>(null);
+  const canvasFrameRef = useRef<number | null>(null);
   const shotImgRef = useRef<HTMLImageElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const dslDebounceTimer = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => () => {
+    if (canvasFrameRef.current !== null) cancelAnimationFrame(canvasFrameRef.current);
+  }, []);
 
   useEffect(() => {
     let active = true;
     const refreshExecutionState = async () => {
       try {
         const state = await apiService.getExecutionState();
-        if (active) setExecutionState(state);
+        if (active) setExecutionState(previous =>
+          previous.isRunning === state.isRunning && previous.planId === state.planId && previous.planName === state.planName
+            ? previous : state);
       } catch {
       }
     };
@@ -324,6 +335,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
       // Clean and clone plan to local state
       const cleaned: Plan = {
         name: plan.name || '',
+        isEnabled: plan.isEnabled !== false,
         description: plan.description || '',
         steps: plan.steps || [],
         mode: plan.mode || 'easy',
@@ -442,6 +454,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
       // Reload matching updated specs
       const cleaned: Plan = {
         name: saved.name || '',
+        isEnabled: saved.isEnabled !== false,
         description: saved.description || '',
         steps: saved.steps || [],
         mode: saved.mode || 'easy',
@@ -466,17 +479,21 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
     }
   };
 
-  const handleRunPlan = async () => {
-    if (!currentPlan || executionState.isRunning) return;
-    if (!(await handleSavePlan())) return;
-
+  const handleRunPlan = async (plan: Plan) => {
+    if (!plan.id || plan.isEnabled === false || executionState.isRunning || executionRequestPending.current) return;
+    executionRequestPending.current = true;
+    setStartingPlanId(plan.id);
     try {
-      const result = await apiService.runPlan(currentPlanId);
+      if (plan.id === currentPlanId && !(await handleSavePlan())) return;
+      const result = await apiService.runPlan(plan.id);
       onShowMessage(result.message);
       setExecutionState(await apiService.getExecutionState());
     } catch (err: any) {
       console.error(err);
       onShowMessage('整体流程执行失败: ' + (err.message || ''));
+    } finally {
+      executionRequestPending.current = false;
+      setStartingPlanId(null);
     }
   };
 
@@ -685,95 +702,74 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
   };
 
   // Visual drag/drawing triggers on canvas image
-  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    const step = getSelectedStep();
-    if (!step || !shotImgRef.current) return;
-
-    e.preventDefault();
+  const getCanvasPoint = (event: React.PointerEvent<HTMLDivElement>) => {
     const img = shotImgRef.current;
+    if (!img) return null;
     const rect = img.getBoundingClientRect();
-    
-    // Scale vectors conversion
+    if (!rect.width || !rect.height) return null;
     const scaleX = img.naturalWidth / rect.width;
     const scaleY = img.naturalHeight / rect.height;
-    
-    const x = Math.round((e.clientX - rect.left) * scaleX);
-    const y = Math.round((e.clientY - rect.top) * scaleY);
-    
-    const point = {
-      x: Math.max(0, Math.min(img.naturalWidth, x)),
-      y: Math.max(0, Math.min(img.naturalHeight, y))
+    return {
+      x: Math.max(0, Math.min(img.naturalWidth, Math.round((event.clientX - rect.left) * scaleX))),
+      y: Math.max(0, Math.min(img.naturalHeight, Math.round((event.clientY - rect.top) * scaleY)))
     };
+  };
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    const step = getSelectedStep();
+    const point = getCanvasPoint(e);
+    if (!step || !point || e.button !== 0 || canvasDragRef.current) return;
+    e.preventDefault();
 
     let mode: 'tap' | 'swipe' | 'region' = 'region';
     if (step.kind === StepKind.Tap) mode = 'tap';
     else if (step.kind === StepKind.Swipe) mode = 'swipe';
 
-    setDragState({
+    const drag = {
+      pointerId: e.pointerId,
       mode,
       start: point,
       last: point
-    });
-
-    if (overlayRef.current) {
-      overlayRef.current.setPointerCapture(e.pointerId);
-    }
-
-    if (mode === 'tap') {
-      applyCanvasCoordinates(point, point, true, step);
-    }
+    };
+    canvasDragRef.current = drag;
+    setDragState(drag);
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
 
   const handleCanvasPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragState || !shotImgRef.current) return;
-
-    const img = shotImgRef.current;
-    const rect = img.getBoundingClientRect();
-    
-    const scaleX = img.naturalWidth / rect.width;
-    const scaleY = img.naturalHeight / rect.height;
-    
-    const x = Math.round((e.clientX - rect.left) * scaleX);
-    const y = Math.round((e.clientY - rect.top) * scaleY);
-    
-    const point = {
-      x: Math.max(0, Math.min(img.naturalWidth, x)),
-      y: Math.max(0, Math.min(img.naturalHeight, y))
-    };
-
-    setDragState(prev => prev ? { ...prev, last: point } : null);
-    
-    const step = getSelectedStep();
-    if (step) {
-      applyCanvasCoordinates(dragState.start, point, false, step);
+    const drag = canvasDragRef.current;
+    const point = getCanvasPoint(e);
+    if (!drag || drag.pointerId !== e.pointerId || !point) return;
+    canvasDragRef.current = { ...drag, last: point };
+    if (canvasFrameRef.current === null) {
+      canvasFrameRef.current = requestAnimationFrame(() => {
+        canvasFrameRef.current = null;
+        setDragState(canvasDragRef.current);
+      });
     }
   };
 
-  const handleCanvasPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragState) return;
-    
-    const step = getSelectedStep();
-    if (step) {
-      applyCanvasCoordinates(dragState.start, dragState.last, true, step);
-    }
+  const cancelCanvasDrag = () => {
+    if (canvasFrameRef.current !== null) cancelAnimationFrame(canvasFrameRef.current);
+    canvasFrameRef.current = null;
+    canvasDragRef.current = null;
     setDragState(null);
   };
 
-  const applyCanvasCoordinates = (
+  const handleCanvasPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const drag = canvasDragRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    applyCanvasCoordinates(drag.start, getCanvasPoint(e) ?? drag.last, drag.mode);
+    cancelCanvasDrag();
+  };
+
+  const buildCanvasStep = (
+    step: Step,
     start: { x: number; y: number },
     end: { x: number; y: number },
-    isFinal: boolean,
-    step: Step
-  ) => {
-    if (!currentPlan) return;
-    
-    const mode = dragState?.mode || (step.kind === StepKind.Tap ? 'tap' : step.kind === StepKind.Swipe ? 'swipe' : 'region');
-    const updatedPlan = JSON.parse(JSON.stringify(currentPlan)) as Plan;
-    const list = getListByPath(updatedPlan, selectedRef!.listPath);
-    const targetStep = list[selectedRef!.index];
-
-    if (!targetStep) return;
-
+    mode: NonNullable<typeof dragState>['mode']
+  ): Step => {
+    const targetStep = { ...step };
     if (mode === 'tap') {
       targetStep.x = end.x;
       targetStep.y = end.y;
@@ -792,20 +788,30 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
 
       if (targetStep.kind === StepKind.OcrSwitch && ocrCanvasTarget !== 'main') {
         const branchIndex = parseInt(ocrCanvasTarget.split(':')[1], 10);
-        targetStep.ocrBranches = targetStep.ocrBranches || [];
-        if (targetStep.ocrBranches[branchIndex]) {
-          targetStep.ocrBranches[branchIndex].region = region;
-        }
+        targetStep.ocrBranches = (step.ocrBranches || []).map((branch, index) =>
+          index === branchIndex ? { ...branch, region } : branch);
       } else {
         targetStep.region = region;
       }
     }
 
+    return targetStep;
+  };
+
+  const applyCanvasCoordinates = (
+    start: { x: number; y: number },
+    end: { x: number; y: number },
+    mode: NonNullable<typeof dragState>['mode']
+  ) => {
+    if (!currentPlan || !selectedRef) return;
+    const updatedPlan = JSON.parse(JSON.stringify(currentPlan)) as Plan;
+    const list = getListByPath(updatedPlan, selectedRef.listPath);
+    const step = list[selectedRef.index];
+    if (!step) return;
+    list[selectedRef.index] = buildCanvasStep(step, start, end, mode);
     setCurrentPlan(updatedPlan);
-    if (isFinal) {
-      onShowMessage('坐标区域数据已从截图写入当前步骤，请记得保存');
-      syncRawDsl(updatedPlan);
-    }
+    onShowMessage('坐标区域数据已从截图写入当前步骤，请记得保存');
+    syncRawDsl(updatedPlan);
   };
 
   // Step Operations Mutators (Visual drag nodes tree / inspector fields)
@@ -1108,7 +1114,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
     setCurrentPlan(finalPlan);
     
     const childPath = `${selectedRef.listPath}.${selectedRef.index}.ocrBranches.${branchIdx}.steps`;
-    setSelectedRef({ childPath, index: branch.steps.length - 1 } as any);
+    setSelectedRef({ listPath: childPath, index: branch.steps.length - 1 });
     
     syncRawDsl(finalPlan);
     onShowMessage('已追加一键点击命中步骤 (使用 OCR 识别框的中心点)');
@@ -1189,7 +1195,10 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
   const scale = calculateImgScale();
 
   // Selected step kind options lookup
-  const currentStep = getSelectedStep();
+  const selectedStep = getSelectedStep();
+  const currentStep = selectedStep && dragState
+    ? buildCanvasStep(selectedStep, dragState.start, dragState.last, dragState.mode)
+    : selectedStep;
 
   return (
     <div className="flex flex-col lg:flex-row h-screen overflow-hidden bg-[#020617] text-slate-200 font-sans">
@@ -1263,48 +1272,47 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
             {/* Flows selection List scroll container */}
             <div className="flex-1 overflow-y-auto p-3 space-y-1">
               <span className="text-[10px] font-extrabold text-slate-500 tracking-wider uppercase block px-2 mb-2">我的自动化流程</span>
-              <button
-                disabled={!currentPlan || saving || (executionState.isRunning && executionState.planId !== currentPlanId)}
-                onClick={executionState.isRunning ? handleStopExecution : handleRunPlan}
-                className={`w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 mb-2 font-bold rounded-lg text-xs transition disabled:opacity-50 disabled:cursor-not-allowed ${
-                  executionState.isRunning
-                    ? 'bg-rose-600 hover:bg-rose-500 text-white'
-                    : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
-                }`}
-                title={executionState.isRunning ? '立即停止正在执行的流程' : '保存并执行当前选中的完整流程'}
-              >
-                {executionState.isRunning ? <Square className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5 fill-current" />}
-                {executionState.isRunning
-                  ? executionState.planId === currentPlanId ? '急停' : '其他流程正在执行'
-                  : saving ? '保存中...' : '执行整体流程'}
-              </button>
               {plans.map(p => {
                 const isActive = p.id === currentPlanId;
+                const isEnabled = p.isEnabled !== false;
+                const isRunning = executionState.isRunning && executionState.planId === p.id;
+                const actionLabel = isRunning ? `急停 ${p.name}` : !isEnabled ? `${p.name} 已禁用` : `执行 ${p.name}`;
                 return (
                   <div
                     key={p.id}
-                    onClick={() => handleSelectPlan(p.id!)}
                     className={`
-                      group p-3 rounded-xl border cursor-pointer select-none transition-all duration-200 flex items-start gap-3
-                      ${isActive 
+                      group rounded-lg border select-none transition-colors duration-200 flex items-center
+                      ${!isEnabled ? 'bg-slate-900/40 border-slate-800/60 text-slate-500' : isActive
                         ? 'bg-sky-950/30 border-sky-500/40 text-sky-400 shadow-sm' 
                         : 'bg-[#0f172a]/40 border-slate-800/80 hover:border-slate-700 text-slate-400 hover:text-slate-200'
                       }
                     `}
                   >
-                    <Folder className={`h-4 w-4 shrink-0 mt-0.5 ${isActive ? 'text-sky-400' : 'text-slate-500 group-hover:text-slate-400'}`} />
-                    <div className="min-w-0 flex-1">
-                      <b className="text-xs font-extrabold tracking-tight block truncate mb-0.5">{p.name}</b>
-                      <div className="flex items-center gap-1.5 text-[10px] text-slate-500 font-medium font-mono">
-                        <span>{p.stepCount ?? 0} 个步骤</span>
-                        {p.hasScreenshot && (
-                          <>
-                            <span>•</span>
-                            <span className="text-sky-400 font-semibold">有截图</span>
-                          </>
-                        )}
-                      </div>
-                    </div>
+                    <button
+                      onClick={() => handleSelectPlan(p.id!)}
+                      aria-pressed={isActive}
+                      className={`min-w-0 flex-1 flex items-start gap-3 p-3 text-left ${!isEnabled ? 'opacity-60' : ''}`}
+                    >
+                      <Folder className={`h-4 w-4 shrink-0 mt-0.5 ${isEnabled && isActive ? 'text-sky-400' : 'text-slate-500'}`} />
+                      <span className="min-w-0 flex-1">
+                        <b className="text-xs font-extrabold block truncate mb-0.5">{p.name}</b>
+                        <span className="flex flex-wrap items-center gap-1.5 text-[10px] text-slate-500 font-medium font-mono">
+                          <span>{p.stepCount ?? 0} 个步骤</span>
+                          {!isEnabled && <span>已禁用</span>}
+                          {p.hasScreenshot && <span className={isEnabled ? 'text-sky-400 font-semibold' : ''}>有截图</span>}
+                        </span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      title={actionLabel}
+                      aria-label={actionLabel}
+                      disabled={!isRunning && (!isEnabled || loading || saving || startingPlanId !== null || executionState.isRunning)}
+                      onClick={() => isRunning ? handleStopExecution() : handleRunPlan(p)}
+                      className={`w-9 h-9 mr-2 shrink-0 inline-flex items-center justify-center rounded-md transition-colors disabled:text-slate-600 disabled:cursor-not-allowed ${isRunning ? 'text-rose-400 hover:bg-rose-500/15' : 'text-emerald-400 hover:bg-emerald-500/15 disabled:hover:bg-transparent'}`}
+                    >
+                      {isRunning ? <Square className="h-4 w-4 fill-current" /> : startingPlanId === p.id ? <RefreshCw className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4 fill-current" />}
+                    </button>
                   </div>
                 );
               })}
@@ -1505,6 +1513,8 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
                             onPointerDown={handleCanvasPointerDown}
                             onPointerMove={handleCanvasPointerMove}
                             onPointerUp={handleCanvasPointerUp}
+                            onPointerCancel={cancelCanvasDrag}
+                            onLostPointerCapture={cancelCanvasDrag}
                             className="absolute inset-0 z-10 cursor-crosshair active:cursor-grabbing touch-none"
                           >
                             {/* SVG Shapes Canvas Overlay */}

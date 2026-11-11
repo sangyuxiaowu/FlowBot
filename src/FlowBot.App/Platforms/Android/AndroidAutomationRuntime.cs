@@ -29,6 +29,7 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
 
     private static readonly Lazy<PpOcrDetector> PpOcrDetectorInstance = new(CreatePpOcrDetector);
     private static readonly Lazy<PpOcrRecognizer> PpOcrRecognizerInstance = new(CreatePpOcrRecognizer);
+    private static readonly SemaphoreSlim OcrGate = new(1, 1);
 
     private int? _savedMediaVolume;
     private bool _savedMediaMuted;
@@ -69,9 +70,12 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         using var screenshot = await service.TakeScreenshotBitmapAsync(cancellationToken);
         using var cropped = CropBitmap(screenshot, region);
         LastRecognitionSnapshotPath = SaveRecognitionSnapshot(cropped);
-        var recognizer = PpOcrRecognizerInstance.Value;
-        LastTextRecognitionBackend = recognizer.ExecutionBackend;
-        return recognizer.Recognize(cropped);
+        return RunOcr(() =>
+        {
+            var recognizer = PpOcrRecognizerInstance.Value;
+            LastTextRecognitionBackend = recognizer.ExecutionBackend;
+            return recognizer.Recognize(cropped, cancellationToken);
+        }, cancellationToken);
     }
 
     private static PpOcrRecognizer CreatePpOcrRecognizer()
@@ -87,7 +91,7 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         return new PpOcrDetector(modelPath);
     }
 
-    public string RecognizeTextInImageRegion(string imagePath, ScreenRegion region, TextRecognitionMode recognitionMode)
+    public string RecognizeTextInImageRegion(string imagePath, ScreenRegion region, TextRecognitionMode recognitionMode, CancellationToken cancellationToken = default)
     {
         if (recognitionMode != TextRecognitionMode.PpOcrV6Small)
         {
@@ -97,9 +101,12 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         using var source = BitmapFactory.DecodeFile(imagePath)
             ?? throw new InvalidOperationException("无法读取流程测试截图。");
         using var cropped = CropBitmap(source, region);
-        var recognizer = PpOcrRecognizerInstance.Value;
-        LastTextRecognitionBackend = recognizer.ExecutionBackend;
-        return recognizer.Recognize(cropped);
+        return RunOcr(() =>
+        {
+            var recognizer = PpOcrRecognizerInstance.Value;
+            LastTextRecognitionBackend = recognizer.ExecutionBackend;
+            return recognizer.Recognize(cropped, cancellationToken);
+        }, cancellationToken);
     }
 
     public async Task<IReadOnlyList<OcrTextCandidate>> DetectTextCandidatesAsync(ScreenRegion region, TextRecognitionMode recognitionMode, bool useDetection, CancellationToken cancellationToken)
@@ -114,10 +121,10 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         using var screenshot = await service.TakeScreenshotBitmapAsync(cancellationToken);
         using var searchBitmap = CropBitmapWithOffset(screenshot, region, out var offsetX, out var offsetY);
         LastRecognitionSnapshotPath = SaveRecognitionSnapshot(searchBitmap);
-        return DetectOcrCandidates(searchBitmap, offsetX, offsetY, useDetection);
+        return DetectOcrCandidates(searchBitmap, offsetX, offsetY, useDetection, cancellationToken: cancellationToken);
     }
 
-    public FindAndTapImagePreviewResult PreviewFindAndTapInImage(string imagePath, ScreenRegion region, string? text)
+    public FindAndTapImagePreviewResult PreviewFindAndTapInImage(string imagePath, ScreenRegion region, string? text, CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(text))
         {
@@ -128,7 +135,7 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
             ?? throw new InvalidOperationException("无法读取流程测试截图。");
         using var searchBitmap = CropBitmapWithOffset(source, region, out var offsetX, out var offsetY);
         var expectedText = text.Trim();
-        var detectedCandidates = DetectOcrCandidates(searchBitmap, offsetX, offsetY, true, expectedText);
+        var detectedCandidates = DetectOcrCandidates(searchBitmap, offsetX, offsetY, true, expectedText, cancellationToken);
         var candidates = new List<FindAndTapImagePreviewCandidate>();
         foreach (var detectedCandidate in detectedCandidates)
         {
@@ -147,12 +154,26 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         return FindAndTapImagePreviewResult.FromCandidates(expectedText, candidates, null, LastTextRecognitionBackend ?? string.Empty);
     }
 
-    public IReadOnlyList<OcrTextCandidate> PreviewOcrCandidatesInImage(string imagePath, ScreenRegion region, bool useDetection)
+    public IReadOnlyList<OcrTextCandidate> PreviewOcrCandidatesInImage(string imagePath, ScreenRegion region, bool useDetection, CancellationToken cancellationToken = default)
     {
         using var source = BitmapFactory.DecodeFile(imagePath)
             ?? throw new InvalidOperationException("无法读取流程测试截图。");
         using var searchBitmap = CropBitmapWithOffset(source, region, out var offsetX, out var offsetY);
-        return DetectOcrCandidates(searchBitmap, offsetX, offsetY, useDetection);
+        return DetectOcrCandidates(searchBitmap, offsetX, offsetY, useDetection, cancellationToken: cancellationToken);
+    }
+
+    private static T RunOcr<T>(Func<T> action, CancellationToken cancellationToken)
+    {
+        OcrGate.Wait(cancellationToken);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return action();
+        }
+        finally
+        {
+            OcrGate.Release();
+        }
     }
 
     private static string CopyAssetToCache(string assetName)
@@ -282,7 +303,7 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         using var matrix = new Matrix();
         matrix.SetPolyToPoly(sourcePoints, 0, destinationPoints, 0, 4);
         var cropped = Bitmap.CreateBitmap(cropWidth, cropHeight, Bitmap.Config.Argb8888!);
-        var canvas = new Canvas(cropped);
+        using var canvas = new Canvas(cropped);
         canvas.DrawColor(Color.White);
         using var paint = new Paint(PaintFlags.FilterBitmap);
         canvas.DrawBitmap(source, matrix, paint);
@@ -332,13 +353,15 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         int offsetY,
         PpOcrDetector detector,
         PpOcrRecognizer recognizer,
-        string? stopAfterTextMatch = null)
+        string? stopAfterTextMatch,
+        CancellationToken cancellationToken)
     {
         var results = new List<OcrTextCandidate>();
-        foreach (var quad in detector.Detect(searchBitmap))
+        foreach (var quad in detector.Detect(searchBitmap, cancellationToken))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             using var quadBitmap = CropQuadBitmap(searchBitmap, quad);
-            var actualText = recognizer.Recognize(quadBitmap);
+            var actualText = recognizer.Recognize(quadBitmap, cancellationToken);
             var globalQuad = quad
                 .Select(point => new ScreenPoint
                 {
@@ -369,24 +392,28 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         int offsetX,
         int offsetY,
         bool useDetection,
-        string? stopAfterTextMatch = null)
+        string? stopAfterTextMatch = null,
+        CancellationToken cancellationToken = default)
     {
-        if (!useDetection)
+        return RunOcr(() =>
         {
-            var recognizerOnly = PpOcrRecognizerInstance.Value;
-            LastTextRecognitionBackend = recognizerOnly.ExecutionBackend;
-            return BuildSingleOcrCandidate(searchBitmap, offsetX, offsetY, recognizerOnly);
-        }
+            if (!useDetection)
+            {
+                var recognizerOnly = PpOcrRecognizerInstance.Value;
+                LastTextRecognitionBackend = recognizerOnly.ExecutionBackend;
+                return BuildSingleOcrCandidate(searchBitmap, offsetX, offsetY, recognizerOnly, cancellationToken);
+            }
 
-        var detector = PpOcrDetectorInstance.Value;
-        var recognizer = PpOcrRecognizerInstance.Value;
-        LastTextRecognitionBackend = $"{detector.ExecutionBackend} + {recognizer.ExecutionBackend}";
-        return BuildOcrCandidates(searchBitmap, offsetX, offsetY, detector, recognizer, stopAfterTextMatch);
+            var detector = PpOcrDetectorInstance.Value;
+            var recognizer = PpOcrRecognizerInstance.Value;
+            LastTextRecognitionBackend = $"DET: {detector.ExecutionBackend}; REC: {recognizer.ExecutionBackend}";
+            return BuildOcrCandidates(searchBitmap, offsetX, offsetY, detector, recognizer, stopAfterTextMatch, cancellationToken);
+        }, cancellationToken);
     }
 
-    private static IReadOnlyList<OcrTextCandidate> BuildSingleOcrCandidate(Bitmap searchBitmap, int offsetX, int offsetY, PpOcrRecognizer recognizer)
+    private static IReadOnlyList<OcrTextCandidate> BuildSingleOcrCandidate(Bitmap searchBitmap, int offsetX, int offsetY, PpOcrRecognizer recognizer, CancellationToken cancellationToken)
     {
-        var actualText = recognizer.Recognize(searchBitmap);
+        var actualText = recognizer.Recognize(searchBitmap, cancellationToken);
         var quadPoints = new List<ScreenPoint>
         {
             new() { X = offsetX, Y = offsetY },
@@ -483,10 +510,11 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
             try
             {
                 nnapiOptions.AppendExecutionProvider_Nnapi(NnapiFlags.NNAPI_FLAG_USE_FP16);
-                return (new InferenceSession(modelPath, nnapiOptions), "NNAPI + FP16");
+                return (new InferenceSession(modelPath, nnapiOptions), "NNAPI + FP16（实际设备分配未验证）");
             }
-            catch
+            catch (Exception ex)
             {
+                System.Diagnostics.Trace.WriteLine($"PP-OCR NNAPI 初始化失败，回退 CPU：{ex}");
                 // Some devices expose NNAPI but reject parts of this OCR graph. Fall back to CPU.
             }
         }
@@ -573,7 +601,7 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
             cancellationToken.ThrowIfCancellationRequested();
             using var screenshot = await service.TakeScreenshotBitmapAsync(cancellationToken);
             using var searchBitmap = CropBitmapWithOffset(screenshot, region, out var offsetX, out var offsetY);
-            foreach (var candidate in DetectOcrCandidates(searchBitmap, offsetX, offsetY, true, expectedText))
+            foreach (var candidate in DetectOcrCandidates(searchBitmap, offsetX, offsetY, true, expectedText, cancellationToken))
             {
                 if (!ContainsText(candidate.Text, expectedText))
                 {
@@ -752,6 +780,8 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         private readonly IReadOnlyList<string> _characters;
         private readonly string _inputName;
         private readonly string _outputName;
+        private int[] _pixels = [];
+        private float[] _inputBuffer = [];
 
         public string ExecutionBackend { get; }
 
@@ -763,14 +793,16 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
             _outputName = _session.OutputMetadata.Keys.First();
         }
 
-        public string Recognize(Bitmap bitmap)
+        public string Recognize(Bitmap bitmap, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             using var inputBitmap = ResizeForPpOcr(bitmap);
             var tensor = CreateInputTensor(inputBitmap);
             var input = NamedOnnxValue.CreateFromTensor(_inputName, tensor);
             using var results = _session.Run([input]);
+            cancellationToken.ThrowIfCancellationRequested();
             var output = results.First(result => result.Name == _outputName).AsTensor<float>();
-            return Decode(output);
+            return Decode(output, cancellationToken);
         }
 
         public void Dispose() => _session.Dispose();
@@ -783,31 +815,28 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
                 ?? throw new InvalidOperationException("无法缩放 OCR 输入图像。");
         }
 
-        private static DenseTensor<float> CreateInputTensor(Bitmap bitmap)
+        private DenseTensor<float> CreateInputTensor(Bitmap bitmap)
         {
             var width = bitmap.Width;
             var height = bitmap.Height;
-            var pixels = new int[width * height];
-            bitmap.GetPixels(pixels, 0, width, 0, 0, width, height);
-
-            var tensor = new DenseTensor<float>([1, 3, height, width]);
-            for (var y = 0; y < height; y++)
+            var pixelCount = width * height;
+            if (_pixels.Length < pixelCount) _pixels = new int[pixelCount];
+            if (_inputBuffer.Length < pixelCount * 3) _inputBuffer = new float[pixelCount * 3];
+            bitmap.GetPixels(_pixels, 0, width, 0, 0, width, height);
+            for (var pixelIndex = 0; pixelIndex < pixelCount; pixelIndex++)
             {
-                for (var x = 0; x < width; x++)
-                {
-                    var pixel = pixels[(y * width) + x];
-                    tensor[0, 0, y, x] = NormalizeChannel(Android.Graphics.Color.GetRedComponent(pixel));
-                    tensor[0, 1, y, x] = NormalizeChannel(Android.Graphics.Color.GetGreenComponent(pixel));
-                    tensor[0, 2, y, x] = NormalizeChannel(Android.Graphics.Color.GetBlueComponent(pixel));
-                }
+                var pixel = _pixels[pixelIndex];
+                _inputBuffer[pixelIndex] = NormalizeChannel((pixel >> 16) & 255);
+                _inputBuffer[pixelCount + pixelIndex] = NormalizeChannel((pixel >> 8) & 255);
+                _inputBuffer[(pixelCount * 2) + pixelIndex] = NormalizeChannel(pixel & 255);
             }
 
-            return tensor;
+            return new DenseTensor<float>(_inputBuffer.AsMemory(0, pixelCount * 3), [1, 3, height, width]);
         }
 
         private static float NormalizeChannel(int value) => ((value / 255f) - 0.5f) / 0.5f;
 
-        private string Decode(Tensor<float> output)
+        private string Decode(Tensor<float> output, CancellationToken cancellationToken)
         {
             var dimensions = output.Dimensions.ToArray();
             if (dimensions.Length != 3 || dimensions[0] != 1)
@@ -822,13 +851,15 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
 
             var result = new List<string>();
             var lastIndex = 0;
+            var scores = output is DenseTensor<float> dense ? dense.Buffer.Span : output.ToArray().AsSpan();
             for (var step = 0; step < timeSteps; step++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var bestIndex = 0;
                 var bestScore = float.NegativeInfinity;
                 for (var classIndex = 0; classIndex < classCount; classIndex++)
                 {
-                    var score = output[0, step, classIndex];
+                    var score = scores[(step * classCount) + classIndex];
                     if (score > bestScore)
                     {
                         bestScore = score;
@@ -861,6 +892,11 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         private readonly InferenceSession _session;
         private readonly string _inputName;
         private readonly string _outputName;
+        private int[] _pixels = [];
+        private float[] _inputBuffer = [];
+        private byte[] _mask = [];
+        private readonly Queue<int> _queue = new();
+        private readonly List<int> _component = [];
 
         public PpOcrDetector(string modelPath)
         {
@@ -871,14 +907,16 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
 
         public string ExecutionBackend { get; }
 
-        public IReadOnlyList<PointF[]> Detect(Bitmap bitmap)
+        public IReadOnlyList<PointF[]> Detect(Bitmap bitmap, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             using var resized = ResizeForDetection(bitmap, out var originalWidth, out var originalHeight);
             var tensor = CreateInputTensor(resized);
             var input = NamedOnnxValue.CreateFromTensor(_inputName, tensor);
             using var results = _session.Run([input]);
+            cancellationToken.ThrowIfCancellationRequested();
             var output = results.First(result => result.Name == _outputName).AsTensor<float>();
-            return Decode(output, originalWidth, originalHeight);
+            return Decode(output, originalWidth, originalHeight, cancellationToken);
         }
 
         public void Dispose() => _session.Dispose();
@@ -895,26 +933,23 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
                 ?? throw new InvalidOperationException("无法缩放 OCR 检测输入图像。");
         }
 
-        private static DenseTensor<float> CreateInputTensor(Bitmap bitmap)
+        private DenseTensor<float> CreateInputTensor(Bitmap bitmap)
         {
             var width = bitmap.Width;
             var height = bitmap.Height;
-            var pixels = new int[width * height];
-            bitmap.GetPixels(pixels, 0, width, 0, 0, width, height);
-
-            var tensor = new DenseTensor<float>([1, 3, height, width]);
-            for (var y = 0; y < height; y++)
+            var pixelCount = width * height;
+            if (_pixels.Length < pixelCount) _pixels = new int[pixelCount];
+            if (_inputBuffer.Length < pixelCount * 3) _inputBuffer = new float[pixelCount * 3];
+            bitmap.GetPixels(_pixels, 0, width, 0, 0, width, height);
+            for (var pixelIndex = 0; pixelIndex < pixelCount; pixelIndex++)
             {
-                for (var x = 0; x < width; x++)
-                {
-                    var pixel = pixels[(y * width) + x];
-                    tensor[0, 0, y, x] = NormalizeChannel(Android.Graphics.Color.GetRedComponent(pixel), 0.485f, 0.229f);
-                    tensor[0, 1, y, x] = NormalizeChannel(Android.Graphics.Color.GetGreenComponent(pixel), 0.456f, 0.224f);
-                    tensor[0, 2, y, x] = NormalizeChannel(Android.Graphics.Color.GetBlueComponent(pixel), 0.406f, 0.225f);
-                }
+                var pixel = _pixels[pixelIndex];
+                _inputBuffer[pixelIndex] = NormalizeChannel((pixel >> 16) & 255, 0.485f, 0.229f);
+                _inputBuffer[pixelCount + pixelIndex] = NormalizeChannel((pixel >> 8) & 255, 0.456f, 0.224f);
+                _inputBuffer[(pixelCount * 2) + pixelIndex] = NormalizeChannel(pixel & 255, 0.406f, 0.225f);
             }
 
-            return tensor;
+            return new DenseTensor<float>(_inputBuffer.AsMemory(0, pixelCount * 3), [1, 3, height, width]);
         }
 
         private static float NormalizeChannel(int value, float mean, float std)
@@ -922,7 +957,7 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
             return ((value / 255f) - mean) / std;
         }
 
-        private static IReadOnlyList<PointF[]> Decode(Tensor<float> output, int originalWidth, int originalHeight)
+        private IReadOnlyList<PointF[]> Decode(Tensor<float> output, int originalWidth, int originalHeight, CancellationToken cancellationToken)
         {
             var dimensions = output.Dimensions.ToArray();
             if (dimensions.Length != 4 || dimensions[0] != 1 || dimensions[1] != 1)
@@ -932,46 +967,50 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
 
             var height = dimensions[2];
             var width = dimensions[3];
-            var mask = new bool[height, width];
-            for (var y = 0; y < height; y++)
+            var pixelCount = height * width;
+            if (_mask.Length < pixelCount) _mask = new byte[pixelCount];
+            var mask = _mask;
+            var probabilities = output is DenseTensor<float> dense ? dense.Buffer.Span : output.ToArray().AsSpan();
+            for (var pixelIndex = 0; pixelIndex < pixelCount; pixelIndex++)
             {
-                for (var x = 0; x < width; x++)
-                {
-                    mask[y, x] = output[0, 0, y, x] >= PpOcrDetThreshold;
-                }
+                mask[pixelIndex] = probabilities[pixelIndex] >= PpOcrDetThreshold ? (byte)1 : (byte)0;
             }
 
-            var visited = new bool[height, width];
+            var queue = _queue;
+            var component = _component;
+            queue.Clear();
+            component.Clear();
             var quads = new List<PointF[]>();
             var scaleX = originalWidth / (float)width;
             var scaleY = originalHeight / (float)height;
             for (var row = 0; row < height; row++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 for (var col = 0; col < width; col++)
                 {
-                    if (!mask[row, col] || visited[row, col])
+                    var startIndex = (row * width) + col;
+                    if (mask[startIndex] != 1)
                     {
                         continue;
                     }
 
-                    var queue = new Queue<(int Row, int Col)>();
-                    var component = new List<(int Row, int Col)>();
-                    queue.Enqueue((row, col));
-                    visited[row, col] = true;
+                    component.Clear();
+                    Enqueue(startIndex);
                     while (queue.Count > 0)
                     {
                         var current = queue.Dequeue();
                         component.Add(current);
-                        foreach (var (nextRow, nextCol) in Neighbors(current.Row, current.Col, height, width))
+                        if ((component.Count & 1023) == 0)
                         {
-                            if (!mask[nextRow, nextCol] || visited[nextRow, nextCol])
-                            {
-                                continue;
-                            }
-
-                            visited[nextRow, nextCol] = true;
-                            queue.Enqueue((nextRow, nextCol));
+                            cancellationToken.ThrowIfCancellationRequested();
                         }
+
+                        var currentRow = current / width;
+                        var currentCol = current % width;
+                        if (currentRow > 0) Enqueue(current - width);
+                        if (currentRow + 1 < height) Enqueue(current + width);
+                        if (currentCol > 0) Enqueue(current - 1);
+                        if (currentCol + 1 < width) Enqueue(current + 1);
                     }
 
                     if (component.Count < PpOcrDetMinArea)
@@ -979,7 +1018,7 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
                         continue;
                     }
 
-                    var boundaryPoints = ExtractBoundaryPoints(component, mask, scaleX, scaleY);
+                    var boundaryPoints = ExtractBoundaryPoints(component, mask, height, width, scaleX, scaleY);
                     if (boundaryPoints.Count == 0)
                     {
                         continue;
@@ -999,54 +1038,43 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
                 .OrderBy(quad => quad.Min(point => point.Y))
                 .ThenBy(quad => quad.Min(point => point.X))
                 .ToList();
-        }
 
-        private static IEnumerable<(int Row, int Col)> Neighbors(int row, int col, int height, int width)
-        {
-            if (row > 0)
+            void Enqueue(int pixelIndex)
             {
-                yield return (row - 1, col);
-            }
-            if (row + 1 < height)
-            {
-                yield return (row + 1, col);
-            }
-            if (col > 0)
-            {
-                yield return (row, col - 1);
-            }
-            if (col + 1 < width)
-            {
-                yield return (row, col + 1);
+                if (mask[pixelIndex] != 1) return;
+                mask[pixelIndex] = 2;
+                queue.Enqueue(pixelIndex);
             }
         }
 
-        private static List<PointF> ExtractBoundaryPoints(IReadOnlyList<(int Row, int Col)> component, bool[,] mask, float scaleX, float scaleY)
+        private static List<PointF> ExtractBoundaryPoints(IReadOnlyList<int> component, byte[] mask, int height, int width, float scaleX, float scaleY)
         {
             var points = new List<PointF>();
-            foreach (var (row, col) in component)
+            foreach (var pixelIndex in component)
             {
+                var row = pixelIndex / width;
+                var col = pixelIndex % width;
                 var left = col * scaleX;
                 var top = row * scaleY;
                 var right = (col + 1) * scaleX;
                 var bottom = (row + 1) * scaleY;
 
-                if (row == 0 || !mask[row - 1, col])
+                if (row == 0 || mask[pixelIndex - width] == 0)
                 {
                     points.Add(new PointF(left, top));
                     points.Add(new PointF(right, top));
                 }
-                if (row == mask.GetLength(0) - 1 || !mask[row + 1, col])
+                if (row == height - 1 || mask[pixelIndex + width] == 0)
                 {
                     points.Add(new PointF(left, bottom));
                     points.Add(new PointF(right, bottom));
                 }
-                if (col == 0 || !mask[row, col - 1])
+                if (col == 0 || mask[pixelIndex - 1] == 0)
                 {
                     points.Add(new PointF(left, top));
                     points.Add(new PointF(left, bottom));
                 }
-                if (col == mask.GetLength(1) - 1 || !mask[row, col + 1])
+                if (col == width - 1 || mask[pixelIndex + 1] == 0)
                 {
                     points.Add(new PointF(right, top));
                     points.Add(new PointF(right, bottom));

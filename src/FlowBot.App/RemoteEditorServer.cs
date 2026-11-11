@@ -441,6 +441,7 @@ public sealed class RemoteEditorServer : IDisposable
                     plan.Name,
                     plan.Description,
                     plan.Steps.Count,
+                    plan.IsEnabled,
                     !string.IsNullOrWhiteSpace(plan.ScreenshotImagePath) && File.Exists(plan.ScreenshotImagePath))).ToList());
         }
     }
@@ -943,7 +944,7 @@ public sealed class RemoteEditorServer : IDisposable
 
     private sealed record EnumOption(int Value, string Name, string Display);
 
-    private sealed record PlanSummary(string Id, string Name, string Description, int StepCount, bool HasScreenshot);
+    private sealed record PlanSummary(string Id, string Name, string Description, int StepCount, bool IsEnabled, bool HasScreenshot);
 
     private sealed record PlanListResponse(string? CurrentPlanId, IReadOnlyList<PlanSummary> Plans);
 

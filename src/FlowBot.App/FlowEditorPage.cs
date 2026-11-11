@@ -30,6 +30,7 @@ public partial class FlowEditorPage : ContentPage
     private string? _planId;
     private bool _isApplyingCurrentPlan;
     private bool _isAdvancedMode;
+    private CancellationTokenSource? _descriptionSaveSource;
 
     public FlowEditorPage()
     {
@@ -52,6 +53,18 @@ public partial class FlowEditorPage : ContentPage
     {
         base.OnAppearing();
         LoadPlans();
+    }
+
+    protected override void OnDisappearing()
+    {
+        if (_descriptionSaveSource is not null)
+        {
+            _descriptionSaveSource.Cancel();
+            _descriptionSaveSource = null;
+            SavePlans();
+        }
+
+        base.OnDisappearing();
     }
 
     private void InitializeEditors()
@@ -330,7 +343,7 @@ public partial class FlowEditorPage : ContentPage
 
     private async void OnTestStepClicked(object? sender, EventArgs e) => await TestStepAsync();
 
-    private void OnFlowDescriptionChanged(object? sender, TextChangedEventArgs e)
+    private async void OnFlowDescriptionChanged(object? sender, TextChangedEventArgs e)
     {
         if (_isApplyingCurrentPlan || _currentPlan is null || _isAdvancedMode)
         {
@@ -338,7 +351,25 @@ public partial class FlowEditorPage : ContentPage
         }
 
         _currentPlan.Description = e.NewTextValue ?? string.Empty;
-        SavePlans();
+        _descriptionSaveSource?.Cancel();
+        using var source = new CancellationTokenSource();
+        _descriptionSaveSource = source;
+        try
+        {
+            await Task.Delay(400, source.Token);
+            SavePlans();
+        }
+        catch (OperationCanceledException) when (source.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            _statusLabel.Text = $"保存流程描述失败：{ex.Message}";
+        }
+        finally
+        {
+            if (ReferenceEquals(_descriptionSaveSource, source)) _descriptionSaveSource = null;
+        }
     }
 
     private async Task ToggleEditorModeAsync()
@@ -1243,7 +1274,7 @@ public partial class FlowEditorPage : ContentPage
             return;
         }
 
-        var result = await _runner.TestStepAsync(step, _runtime);
+        var result = await Task.Run(() => _runner.TestStepAsync(step, _runtime));
         _statusLabel.Text = "单步测试：" + Environment.NewLine + string.Join(Environment.NewLine, result.Messages);
     }
 
@@ -1257,6 +1288,7 @@ public partial class FlowEditorPage : ContentPage
             return false;
         }
 
+        var screenshotImagePath = _currentPlan.ScreenshotImagePath;
         var detailText = BuildScreenshotPreviewDetail(step, null, null);
         ScreenshotPreviewAnnotation? annotation = null;
         if (step.Kind is AutomationStepKind.TextCondition or AutomationStepKind.RepeatUntilText)
@@ -1269,7 +1301,7 @@ public partial class FlowEditorPage : ContentPage
             var stopwatch = Stopwatch.StartNew();
             try
             {
-                var actualText = androidRuntime.RecognizeTextInImageRegion(_currentPlan.ScreenshotImagePath, step.Region, step.RecognitionMode);
+                var actualText = await Task.Run(() => androidRuntime.RecognizeTextInImageRegion(screenshotImagePath, step.Region, step.RecognitionMode));
                 stopwatch.Stop();
                 var matched = IsTextMatch(actualText, step.ExpectedText, step.MatchMode);
                 detailText = BuildScreenshotPreviewDetail(step, actualText, $"耗时 {stopwatch.Elapsed.TotalMilliseconds:0.##} ms，结果 {(matched ? "命中" : "未命中")}");
@@ -1299,7 +1331,7 @@ public partial class FlowEditorPage : ContentPage
             var stopwatch = Stopwatch.StartNew();
             try
             {
-                var preview = androidRuntime.PreviewFindAndTapInImage(_currentPlan.ScreenshotImagePath, step.Region, step.FindText);
+                var preview = await Task.Run(() => androidRuntime.PreviewFindAndTapInImage(screenshotImagePath, step.Region, step.FindText));
                 stopwatch.Stop();
                 annotation = preview.Annotation;
                 var resultText = preview.Matched
@@ -1332,7 +1364,7 @@ public partial class FlowEditorPage : ContentPage
             var stopwatch = Stopwatch.StartNew();
             try
             {
-                var candidates = androidRuntime.PreviewOcrCandidatesInImage(_currentPlan.ScreenshotImagePath, step.Region, step.UseOcrDetection);
+                var candidates = await Task.Run(() => androidRuntime.PreviewOcrCandidatesInImage(screenshotImagePath, step.Region, step.UseOcrDetection));
                 var selection = OcrBranchSwitchEvaluator.Evaluate(step, candidates);
                 stopwatch.Stop();
                 var matched = selection.Matched && selection.MatchedCandidate is not null;
@@ -1365,7 +1397,7 @@ public partial class FlowEditorPage : ContentPage
             _statusLabel.Text = "已打开测试截图预览并高亮当前步骤。";
         }
 
-        await Navigation.PushAsync(new ScreenshotPreviewPage(_currentPlan.ScreenshotImagePath, step, detailText, annotation));
+        await Navigation.PushAsync(new ScreenshotPreviewPage(screenshotImagePath, step, detailText, annotation));
         return true;
     }
 

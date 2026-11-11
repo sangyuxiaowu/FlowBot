@@ -91,7 +91,7 @@ public sealed class FlowExecutionCoordinator
             _currentRunSource = cancellationSource;
             _currentPlanId = plan.Id;
             _currentPlanName = plan.Name;
-            _currentRunTask = RunCoreAsync(plan, cancellationSource);
+            _currentRunTask = Task.Run(() => RunCoreAsync(plan, cancellationSource));
             NotifyStateChanged();
             return new FlowExecutionStartResult(true, $"已开始执行“{plan.Name}”。", _currentRunTask);
         }
@@ -99,19 +99,16 @@ public sealed class FlowExecutionCoordinator
 
     public bool CancelCurrent()
     {
-        CancellationTokenSource? cancellationSource;
         lock (_syncRoot)
         {
-            cancellationSource = _currentRunSource;
-        }
+            if (_currentRunSource is null)
+            {
+                return false;
+            }
 
-        if (cancellationSource is null)
-        {
-            return false;
+            _currentRunSource.Cancel();
+            return true;
         }
-
-        cancellationSource.Cancel();
-        return true;
     }
 
     private async Task<AutomationExecutionResult> RunCoreAsync(AutomationPlan plan, CancellationTokenSource cancellationSource)
@@ -151,6 +148,12 @@ public sealed class FlowExecutionCoordinator
 
     private void NotifyStateChanged()
     {
+        if (!MainThread.IsMainThread)
+        {
+            MainThread.BeginInvokeOnMainThread(NotifyStateChanged);
+            return;
+        }
+
         StateChanged?.Invoke(this, EventArgs.Empty);
 
         try

@@ -54,6 +54,7 @@ export interface Step {
 export interface Plan {
   id?: string;
   name: string;
+  isEnabled?: boolean;
   description?: string;
   steps: Step[];
   mode?: 'easy' | 'advanced';

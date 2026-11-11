@@ -10,6 +10,7 @@ public static class PlanStore
     private static readonly string StoreDirectory = Path.Combine(FileSystem.AppDataDirectory, "plans");
     private static readonly string CurrentPlanIdFilePath = Path.Combine(StoreDirectory, "current-plan.txt");
     private const string MetadataExtension = ".meta";
+    private static readonly object SyncRoot = new();
 
     public sealed class PlanStoreState
     {
@@ -21,6 +22,14 @@ public static class PlanStore
     }
 
     public static PlanStoreState Load()
+    {
+        lock (SyncRoot)
+        {
+            return LoadCore();
+        }
+    }
+
+    private static PlanStoreState LoadCore()
     {
         try
         {
@@ -43,6 +52,14 @@ public static class PlanStore
 
     public static void Save(IReadOnlyList<AutomationPlan> plans, string? currentPlanId)
     {
+        lock (SyncRoot)
+        {
+            SaveCore(plans, currentPlanId);
+        }
+    }
+
+    private static void SaveCore(IReadOnlyList<AutomationPlan> plans, string? currentPlanId)
+    {
         var mutablePlans = plans.ToList();
         PlanIdentityService.EnsurePlanIds(mutablePlans);
 
@@ -53,8 +70,8 @@ public static class PlanStore
         {
             var filePath = GetPlanFilePath(plan.Id);
             var metadataPath = GetMetadataFilePath(plan.Id);
-            File.WriteAllText(filePath, FlowDslSerializer.Serialize(plan, "easy"));
-            File.WriteAllText(metadataPath, SerializeMetadata(plan));
+            WriteIfChanged(filePath, FlowDslSerializer.Serialize(plan, "easy"));
+            WriteIfChanged(metadataPath, SerializeMetadata(plan));
             expectedFileNames.Add(Path.GetFileName(filePath));
             expectedFileNames.Add(Path.GetFileName(metadataPath));
         }
@@ -75,7 +92,19 @@ public static class PlanStore
 
         var currentPlan = mutablePlans.FirstOrDefault(plan => string.Equals(plan.Id, currentPlanId, StringComparison.Ordinal))
             ?? mutablePlans.FirstOrDefault();
-        File.WriteAllText(CurrentPlanIdFilePath, currentPlan?.Id ?? string.Empty);
+        WriteIfChanged(CurrentPlanIdFilePath, currentPlan?.Id ?? string.Empty);
+    }
+
+    private static void WriteIfChanged(string filePath, string content)
+    {
+        if (File.Exists(filePath) && string.Equals(File.ReadAllText(filePath), content, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var temporaryPath = filePath + ".tmp";
+        File.WriteAllText(temporaryPath, content);
+        File.Move(temporaryPath, filePath, true);
     }
 
     /// <summary>

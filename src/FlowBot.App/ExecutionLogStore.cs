@@ -25,33 +25,30 @@ public sealed class ExecutionLogDetailEntry
 
 public static class ExecutionLogStore
 {
-    private const string ExecutionLogStoreKey = "flowbot.execution.logs.v1";
+    private static readonly object SyncRoot = new();
+    private static readonly string StoreDirectory = Path.Combine(FileSystem.AppDataDirectory, "execution-logs");
     public const int MaxEntries = 100;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        WriteIndented = true
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
     public static IReadOnlyList<ExecutionLogEntry> Load()
     {
-        try
+        lock (SyncRoot)
         {
-            var json = Preferences.Default.Get(ExecutionLogStoreKey, string.Empty);
-            if (string.IsNullOrWhiteSpace(json))
+            if (!Directory.Exists(StoreDirectory))
             {
                 return [];
             }
 
-            var entries = JsonSerializer.Deserialize<List<ExecutionLogEntry>>(json, JsonOptions);
-            return entries?
+            return Directory.EnumerateFiles(StoreDirectory, "*.json")
+                .Select(LoadEntry)
+                .OfType<ExecutionLogEntry>()
                 .OrderByDescending(entry => entry.CreatedAt)
-                .ToList() ?? [];
-        }
-        catch
-        {
-            return [];
+                .Take(MaxEntries)
+                .ToList();
         }
     }
 
@@ -67,10 +64,9 @@ public static class ExecutionLogStore
 
     public static void Append(string planName, bool succeeded, IReadOnlyList<AutomationExecutionDetail> details)
     {
-        var entries = Load().ToList();
         var summary = details.Count > 0 ? details[^1].Text : (succeeded ? "流程执行完成。" : "流程执行失败。");
 
-        entries.Insert(0, new ExecutionLogEntry
+        var entry = new ExecutionLogEntry
         {
             CreatedAt = DateTimeOffset.Now,
             PlanName = planName,
@@ -81,29 +77,60 @@ public static class ExecutionLogStore
                 Text = detail.Text,
                 ImagePath = detail.ImagePath
             }).ToList()
-        });
+        };
 
-        if (entries.Count > MaxEntries)
+        lock (SyncRoot)
         {
-            foreach (var removed in entries.Skip(MaxEntries))
+            Directory.CreateDirectory(StoreDirectory);
+            var filePath = Path.Combine(StoreDirectory, $"{entry.CreatedAt.UtcTicks:D19}-{Guid.NewGuid():N}.json");
+            File.WriteAllText(filePath, JsonSerializer.Serialize(entry, JsonOptions));
+
+            foreach (var expiredPath in Directory.EnumerateFiles(StoreDirectory, "*.json")
+                .OrderByDescending(path => Path.GetFileName(path), StringComparer.Ordinal)
+                .Skip(MaxEntries)
+                .ToList())
             {
-                DeleteImages(removed.Details);
+                DeleteEntry(expiredPath);
             }
-
-            entries = entries.Take(MaxEntries).ToList();
         }
-
-        Save(entries);
     }
 
     public static void Clear()
     {
-        foreach (var entry in Load())
+        lock (SyncRoot)
+        {
+            if (!Directory.Exists(StoreDirectory))
+            {
+                return;
+            }
+
+            foreach (var filePath in Directory.EnumerateFiles(StoreDirectory, "*.json").ToList())
+            {
+                DeleteEntry(filePath);
+            }
+        }
+    }
+
+    private static ExecutionLogEntry? LoadEntry(string filePath)
+    {
+        try
+        {
+            return JsonSerializer.Deserialize<ExecutionLogEntry>(File.ReadAllText(filePath), JsonOptions);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static void DeleteEntry(string filePath)
+    {
+        if (LoadEntry(filePath) is { } entry)
         {
             DeleteImages(entry.Details);
         }
 
-        Preferences.Default.Remove(ExecutionLogStoreKey);
+        File.Delete(filePath);
     }
 
     private static void DeleteImages(IEnumerable<ExecutionLogDetailEntry> details)
@@ -123,9 +150,4 @@ public static class ExecutionLogStore
         }
     }
 
-    private static void Save(IReadOnlyList<ExecutionLogEntry> entries)
-    {
-        var json = JsonSerializer.Serialize(entries, JsonOptions);
-        Preferences.Default.Set(ExecutionLogStoreKey, json);
-    }
 }
