@@ -105,7 +105,7 @@
                                                            DragOver="OnFlowDragOver"
                                                            Drop="OnFlowDrop" />
                                 </Border.GestureRecognizers>
-                                  <Grid ColumnDefinitions="*,Auto,Auto"
+                                  <Grid ColumnDefinitions="*,Auto,Auto,Auto"
                                       RowDefinitions="Auto,Auto"
                                       RowSpacing="8"
                                       ColumnSpacing="10">
@@ -126,7 +126,12 @@
                                                HorizontalTextAlignment="Center"
                                                TextColor="{AppThemeBinding Light={StaticResource PrimaryDark}, Dark={StaticResource TextPrimaryDarkTheme}}" />
                                     </Border>
-                                    <Button Grid.Column="2"
+                                        <Switch Grid.Column="2"
+                                            Grid.RowSpan="2"
+                                            IsToggled="{Binding IsEnabled}"
+                                            VerticalOptions="Center"
+                                            Toggled="OnFlowEnabledToggled" />
+                                    <Button Grid.Column="3"
                                             Grid.RowSpan="2"
                                             Text="&#xec61;"
                                             FontFamily="IconFont"
@@ -138,6 +143,7 @@
                                             BackgroundColor="Transparent"
                                             TextColor="{StaticResource Primary}"
                                             CommandParameter="{Binding Id}"
+                                            IsEnabled="{Binding IsEnabled}"
                                             Clicked="OnRunFlowClicked" />
                                     <Label Grid.Row="1"
                                            Grid.ColumnSpan="2"

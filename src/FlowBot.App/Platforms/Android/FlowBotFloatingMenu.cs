@@ -242,7 +242,7 @@ public static class FlowBotFloatingMenu
         return root;
     }
 
-    private static void OnFabClicked(Context context)
+    private static async void OnFabClicked(Context context)
     {
         var state = FlowExecutionCoordinator.Instance.GetState();
         if (state.IsRunning)
@@ -254,6 +254,36 @@ public static class FlowBotFloatingMenu
 
             CollapseMenu();
             RefreshInternal();
+            return;
+        }
+
+        var plans = FlowExecutionCoordinator.Instance.GetQuickLaunchPlans(2);
+        if (plans.Count == 1)
+        {
+            var startResult = FlowExecutionCoordinator.Instance.Start(plans[0]);
+            if (!startResult.Started)
+            {
+                Toast.MakeText(context, startResult.Message, ToastLength.Short)?.Show();
+                RefreshInternal();
+                return;
+            }
+
+            CollapseMenu();
+            RefreshInternal();
+            try
+            {
+                var result = startResult.Completion is null ? null : await startResult.Completion;
+                if (result is not null)
+                {
+                    var summary = result.Messages.Count > 0 ? result.Messages[^1] : (result.Succeeded ? "流程执行完成。" : "流程执行失败。");
+                    Toast.MakeText(context, summary, ToastLength.Short)?.Show();
+                }
+            }
+            catch (Exception ex)
+            {
+                Toast.MakeText(context, ex.Message, ToastLength.Short)?.Show();
+            }
+
             return;
         }
 

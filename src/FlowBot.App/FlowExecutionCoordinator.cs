@@ -56,12 +56,27 @@ public sealed class FlowExecutionCoordinator
 
     public IReadOnlyList<AutomationPlan> GetQuickLaunchPlans(int maxCount = 5)
     {
-        return PlanStore.Load().Plans.Take(Math.Max(0, maxCount)).ToList();
+        return PlanStore.Load().Plans
+            .Where(plan => plan.IsEnabled)
+            .Take(Math.Max(0, maxCount))
+            .ToList();
     }
 
     public FlowExecutionStartResult Start(AutomationPlan sourcePlan)
     {
         ArgumentNullException.ThrowIfNull(sourcePlan);
+
+        if (!sourcePlan.IsEnabled)
+        {
+            return new FlowExecutionStartResult(false, $"流程“{sourcePlan.Name}”已禁用。", null);
+        }
+
+        var storedPlan = PlanStore.Load().Plans.FirstOrDefault(plan =>
+            string.Equals(plan.Id, sourcePlan.Id, StringComparison.Ordinal));
+        if (storedPlan is { IsEnabled: false })
+        {
+            return new FlowExecutionStartResult(false, $"流程“{storedPlan.Name}”已禁用。", null);
+        }
 
         lock (_syncRoot)
         {

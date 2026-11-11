@@ -119,15 +119,36 @@ public partial class MainPage : ContentPage
                 plan.Id,
                 plan.Name,
                 BuildPlanSubtitle(plan),
-                string.Equals(plan.Id, _defaultPlanId, StringComparison.Ordinal)))
+                string.Equals(plan.Id, _defaultPlanId, StringComparison.Ordinal),
+                plan.IsEnabled))
             .ToList();
     }
 
     private string BuildPlanSubtitle(AutomationPlan plan)
     {
         var defaultText = string.Equals(plan.Id, _defaultPlanId, StringComparison.Ordinal) ? " · 当前默认" : string.Empty;
-        var stepText = $"{plan.Steps.Count} 个步骤{defaultText}";
+        var enabledText = plan.IsEnabled ? string.Empty : " · 已禁用";
+        var stepText = $"{plan.Steps.Count} 个步骤{defaultText}{enabledText}";
         return string.IsNullOrWhiteSpace(plan.Description) ? stepText : $"{CreateSingleLineDescription(plan.Description)} · {stepText}";
+    }
+
+    private void OnFlowEnabledToggled(object sender, ToggledEventArgs e)
+    {
+        if (sender is not Switch { BindingContext: FlowListItem item })
+        {
+            return;
+        }
+
+        var plan = FindPlan(item.Id);
+        if (plan is null || plan.IsEnabled == e.Value)
+        {
+            return;
+        }
+
+        plan.IsEnabled = e.Value;
+        SavePlans();
+        FlowBotFloatingMenu.Refresh();
+        ApplyCurrentStateToUi();
     }
 
     private static string CreateSingleLineDescription(string description)
@@ -407,5 +428,5 @@ public partial class MainPage : ContentPage
         return _plans.FirstOrDefault(plan => string.Equals(plan.Id, planId, StringComparison.Ordinal));
     }
 
-    private sealed record FlowListItem(string Id, string Name, string Subtitle, bool IsCurrent);
+    private sealed record FlowListItem(string Id, string Name, string Subtitle, bool IsCurrent, bool IsEnabled);
 }

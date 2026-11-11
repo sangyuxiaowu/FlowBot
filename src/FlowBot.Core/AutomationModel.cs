@@ -362,6 +362,8 @@ public sealed class AutomationPlan
 
     public string Name { get; set; } = "FlowBot 默认流程";
 
+    public bool IsEnabled { get; set; } = true;
+
     public string Description { get; set; } = string.Empty;
 
     public string Mode { get; set; } = "easy";

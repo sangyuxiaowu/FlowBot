@@ -158,7 +158,8 @@ public static class PlanStore
     private static string SerializeMetadata(AutomationPlan plan)
     {
         return $"screenshot:{EscapeMetadataValue(plan.ScreenshotImagePath)}{Environment.NewLine}"
-            + $"mode:{EscapeMetadataValue(string.IsNullOrWhiteSpace(plan.Mode) ? "easy" : plan.Mode)}{Environment.NewLine}";
+            + $"mode:{EscapeMetadataValue(string.IsNullOrWhiteSpace(plan.Mode) ? "easy" : plan.Mode)}{Environment.NewLine}"
+            + $"enabled:{plan.IsEnabled}{Environment.NewLine}";
     }
 
     private static void ApplyMetadata(AutomationPlan plan, string metadataPath)
@@ -193,6 +194,13 @@ public static class PlanStore
             if (string.Equals(key, "mode", StringComparison.OrdinalIgnoreCase))
             {
                 plan.Mode = string.IsNullOrWhiteSpace(value) ? "easy" : value;
+                continue;
+            }
+
+            if (string.Equals(key, "enabled", StringComparison.OrdinalIgnoreCase)
+                && bool.TryParse(value, out var isEnabled))
+            {
+                plan.IsEnabled = isEnabled;
             }
         }
     }

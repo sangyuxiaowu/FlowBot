@@ -574,6 +574,7 @@ public sealed class RemoteEditorServer : IDisposable
                 incoming.ScreenshotImagePath = state.Plans[index].ScreenshotImagePath;
             }
 
+            incoming.IsEnabled = state.Plans[index].IsEnabled;
             incoming.Id = state.Plans[index].Id;
 
             var currentPlanId = string.Equals(state.CurrentPlanId, originalPlanId, StringComparison.Ordinal) ? incoming.Id : state.CurrentPlanId;
