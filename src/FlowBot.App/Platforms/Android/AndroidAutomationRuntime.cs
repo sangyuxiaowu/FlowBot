@@ -128,7 +128,7 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
             ?? throw new InvalidOperationException("无法读取流程测试截图。");
         using var searchBitmap = CropBitmapWithOffset(source, region, out var offsetX, out var offsetY);
         var expectedText = text.Trim();
-        var detectedCandidates = DetectOcrCandidates(searchBitmap, offsetX, offsetY, true);
+        var detectedCandidates = DetectOcrCandidates(searchBitmap, offsetX, offsetY, true, expectedText);
         var candidates = new List<FindAndTapImagePreviewCandidate>();
         foreach (var detectedCandidate in detectedCandidates)
         {
@@ -326,7 +326,13 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         return !string.IsNullOrWhiteSpace(actual) && actual.Contains(expected, StringComparison.OrdinalIgnoreCase);
     }
 
-    private static IReadOnlyList<OcrTextCandidate> BuildOcrCandidates(Bitmap searchBitmap, int offsetX, int offsetY, PpOcrDetector detector, PpOcrRecognizer recognizer)
+    private static IReadOnlyList<OcrTextCandidate> BuildOcrCandidates(
+        Bitmap searchBitmap,
+        int offsetX,
+        int offsetY,
+        PpOcrDetector detector,
+        PpOcrRecognizer recognizer,
+        string? stopAfterTextMatch = null)
     {
         var results = new List<OcrTextCandidate>();
         foreach (var quad in detector.Detect(searchBitmap))
@@ -349,12 +355,21 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
                 CenterX = centerX,
                 CenterY = centerY
             });
+            if (!string.IsNullOrWhiteSpace(stopAfterTextMatch) && ContainsText(actualText, stopAfterTextMatch))
+            {
+                break;
+            }
         }
 
         return results;
     }
 
-    private IReadOnlyList<OcrTextCandidate> DetectOcrCandidates(Bitmap searchBitmap, int offsetX, int offsetY, bool useDetection)
+    private IReadOnlyList<OcrTextCandidate> DetectOcrCandidates(
+        Bitmap searchBitmap,
+        int offsetX,
+        int offsetY,
+        bool useDetection,
+        string? stopAfterTextMatch = null)
     {
         if (!useDetection)
         {
@@ -366,7 +381,7 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         var detector = PpOcrDetectorInstance.Value;
         var recognizer = PpOcrRecognizerInstance.Value;
         LastTextRecognitionBackend = $"{detector.ExecutionBackend} + {recognizer.ExecutionBackend}";
-        return BuildOcrCandidates(searchBitmap, offsetX, offsetY, detector, recognizer);
+        return BuildOcrCandidates(searchBitmap, offsetX, offsetY, detector, recognizer, stopAfterTextMatch);
     }
 
     private static IReadOnlyList<OcrTextCandidate> BuildSingleOcrCandidate(Bitmap searchBitmap, int offsetX, int offsetY, PpOcrRecognizer recognizer)
@@ -558,7 +573,7 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
             cancellationToken.ThrowIfCancellationRequested();
             using var screenshot = await service.TakeScreenshotBitmapAsync(cancellationToken);
             using var searchBitmap = CropBitmapWithOffset(screenshot, region, out var offsetX, out var offsetY);
-            foreach (var candidate in DetectOcrCandidates(searchBitmap, offsetX, offsetY, true))
+            foreach (var candidate in DetectOcrCandidates(searchBitmap, offsetX, offsetY, true, expectedText))
             {
                 if (!ContainsText(candidate.Text, expectedText))
                 {
@@ -803,10 +818,7 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
             var timeSteps = dimensions[1];
             var classCount = dimensions[2];
             var characters = _characters;
-            if (characters.Count + 2 == classCount)
-            {
-                characters = characters.Concat([" "]).ToList();
-            }
+            var hasImplicitSpace = characters.Count + 2 == classCount;
 
             var result = new List<string>();
             var lastIndex = 0;
@@ -830,6 +842,10 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
                     if (characterIndex >= 0 && characterIndex < characters.Count)
                     {
                         result.Add(characters[characterIndex]);
+                    }
+                    else if (hasImplicitSpace && characterIndex == characters.Count)
+                    {
+                        result.Add(" ");
                     }
                 }
 
