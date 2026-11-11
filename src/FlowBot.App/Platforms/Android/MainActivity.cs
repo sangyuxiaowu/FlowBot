@@ -28,10 +28,17 @@ public class MainActivity : MauiAppCompatActivity
 	private bool _hasRequestedNotificationPermissionThisSession;
 	private bool _notificationPermissionRequestInProgress;
 	private bool _hasShownNotificationSettingsPromptThisSession;
+	private Microsoft.Maui.Controls.Application? _application;
 
 	protected override void OnCreate(Bundle? savedInstanceState)
 	{
 		base.OnCreate(savedInstanceState);
+		_application = Microsoft.Maui.Controls.Application.Current;
+		if (_application is not null)
+		{
+			_application.RequestedThemeChanged += OnRequestedThemeChanged;
+		}
+
 		ApplySystemBarColors();
 		RequestNotificationPermissionIfNeeded();
 		HandleImportIntent(Intent);
@@ -40,6 +47,7 @@ public class MainActivity : MauiAppCompatActivity
 	protected override void OnResume()
 	{
 		base.OnResume();
+		Window?.DecorView.Post(ApplySystemBarColors);
 		RequestNotificationPermissionIfNeeded();
 		if (FloatingButtonSettings.IsEnabled)
 		{
@@ -50,7 +58,23 @@ public class MainActivity : MauiAppCompatActivity
 	public override void OnConfigurationChanged(Configuration newConfig)
 	{
 		base.OnConfigurationChanged(newConfig);
-		ApplySystemBarColors();
+		Window?.DecorView.Post(ApplySystemBarColors);
+	}
+
+	protected override void OnDestroy()
+	{
+		if (_application is not null)
+		{
+			_application.RequestedThemeChanged -= OnRequestedThemeChanged;
+			_application = null;
+		}
+
+		base.OnDestroy();
+	}
+
+	private void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e)
+	{
+		Window?.DecorView.Post(ApplySystemBarColors);
 	}
 
 	protected override void OnNewIntent(Intent? intent)
@@ -90,7 +114,12 @@ public class MainActivity : MauiAppCompatActivity
 			return;
 		}
 
-		var isDark = (Resources?.Configuration?.UiMode & UiMode.NightMask) == UiMode.NightYes;
+		var isDark = _application?.RequestedTheme switch
+		{
+			AppTheme.Dark => true,
+			AppTheme.Light => false,
+			_ => (Resources?.Configuration?.UiMode & UiMode.NightMask) == UiMode.NightYes
+		};
 		if (!OperatingSystem.IsAndroidVersionAtLeast(35))
 		{
 			Window.SetStatusBarColor(Android.Graphics.Color.ParseColor(isDark ? "#0B1220" : "#3E9AFF"));
