@@ -30,6 +30,18 @@ export const apiService = {
   getBootstrap: () => apiFetch<BootstrapInfo>('/api/bootstrap'),
   
   getPlans: () => apiFetch<{ plans: Plan[]; currentPlanId: string }>('/api/plans'),
+
+  getExecutionState: () => apiFetch<{ isRunning: boolean; planId: string | null; planName: string | null }>('/api/execution'),
+
+  runPlan: (id: string) => apiFetch<{ started: boolean; message: string }>(`/api/plans/${encodeURIComponent(id)}/run`, {
+    method: 'POST',
+    body: '{}',
+  }),
+
+  stopExecution: () => apiFetch<{ stopped: boolean; message: string }>('/api/execution/stop', {
+    method: 'POST',
+    body: '{}',
+  }),
   
   getPlan: (id: string) => apiFetch<Plan>(`/api/plans/${encodeURIComponent(id)}`),
   

@@ -26,7 +26,8 @@ import {
   MapPin,
   Compass,
   ArrowRight,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Square
 } from 'lucide-react';
 import { apiService } from '../apiService';
 import { 
@@ -231,6 +232,11 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
   const [capturing, setCapturing] = useState<boolean>(false);
   const [loadingNodeTree, setLoadingNodeTree] = useState<boolean>(false);
   const [testingStep, setTestingStep] = useState<boolean>(false);
+  const [executionState, setExecutionState] = useState<{ isRunning: boolean; planId: string | null; planName: string | null }>({
+    isRunning: false,
+    planId: null,
+    planName: null
+  });
 
   // Accessibility Tree Data
   const [accessibilityRoot, setAccessibilityRoot] = useState<AccessibilityNode | null>(null);
@@ -246,6 +252,24 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
   const shotImgRef = useRef<HTMLImageElement>(null);
   const overlayRef = useRef<HTMLDivElement>(null);
   const dslDebounceTimer = useRef<NodeJS.Timeout | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const refreshExecutionState = async () => {
+      try {
+        const state = await apiService.getExecutionState();
+        if (active) setExecutionState(state);
+      } catch {
+      }
+    };
+
+    void refreshExecutionState();
+    const timer = window.setInterval(refreshExecutionState, 1000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, []);
 
   // Load bootstrap metadata and plans list on mount
   useEffect(() => {
@@ -378,8 +402,8 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
     }
   };
 
-  const handleSavePlan = async () => {
-    if (!currentPlan) return;
+  const handleSavePlan = async (): Promise<boolean> => {
+    if (!currentPlan) return false;
     setSaving(true);
 
     try {
@@ -387,7 +411,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
       if (editorMode === 'easy' && maxStepDepth(currentPlan.steps || []) > 4) {
         onShowMessage('编辑器目前最多支持 4 层步骤嵌套，请先简化结构');
         setSaving(false);
-        return;
+        return false;
       }
 
       let payload: Plan = { ...currentPlan };
@@ -396,7 +420,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
         if (!dslSource.trim()) {
           onShowMessage('请先在编辑器中编写高级 DSL 内容');
           setSaving(false);
-          return;
+          return false;
         }
 
         // Parse and validate DSL on backend
@@ -432,11 +456,38 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
       // Refresh matching lists counts
       const plansData = await apiService.getPlans();
       setPlans(plansData.plans || []);
+      return true;
     } catch (err: any) {
       console.error(err);
       onShowMessage('保存失败: ' + (err.message || ''));
+      return false;
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleRunPlan = async () => {
+    if (!currentPlan || executionState.isRunning) return;
+    if (!(await handleSavePlan())) return;
+
+    try {
+      const result = await apiService.runPlan(currentPlanId);
+      onShowMessage(result.message);
+      setExecutionState(await apiService.getExecutionState());
+    } catch (err: any) {
+      console.error(err);
+      onShowMessage('整体流程执行失败: ' + (err.message || ''));
+    }
+  };
+
+  const handleStopExecution = async () => {
+    try {
+      const result = await apiService.stopExecution();
+      onShowMessage(result.message);
+      setExecutionState(await apiService.getExecutionState());
+    } catch (err: any) {
+      console.error(err);
+      onShowMessage('急停请求失败: ' + (err.message || ''));
     }
   };
 
@@ -1212,6 +1263,21 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
             {/* Flows selection List scroll container */}
             <div className="flex-1 overflow-y-auto p-3 space-y-1">
               <span className="text-[10px] font-extrabold text-slate-500 tracking-wider uppercase block px-2 mb-2">我的自动化流程</span>
+              <button
+                disabled={!currentPlan || saving || (executionState.isRunning && executionState.planId !== currentPlanId)}
+                onClick={executionState.isRunning ? handleStopExecution : handleRunPlan}
+                className={`w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 mb-2 font-bold rounded-lg text-xs transition disabled:opacity-50 disabled:cursor-not-allowed ${
+                  executionState.isRunning
+                    ? 'bg-rose-600 hover:bg-rose-500 text-white'
+                    : 'bg-emerald-500 hover:bg-emerald-400 text-slate-950'
+                }`}
+                title={executionState.isRunning ? '立即停止正在执行的流程' : '保存并执行当前选中的完整流程'}
+              >
+                {executionState.isRunning ? <Square className="h-3.5 w-3.5 fill-current" /> : <Play className="h-3.5 w-3.5 fill-current" />}
+                {executionState.isRunning
+                  ? executionState.planId === currentPlanId ? '急停' : '其他流程正在执行'
+                  : saving ? '保存中...' : '执行整体流程'}
+              </button>
               {plans.map(p => {
                 const isActive = p.id === currentPlanId;
                 return (

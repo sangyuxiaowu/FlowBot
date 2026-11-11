@@ -305,6 +305,23 @@ public sealed class RemoteEditorServer : IDisposable
             return;
         }
 
+        if (method == "GET" && path == "/api/execution")
+        {
+            await WriteJsonAsync(stream, 200, FlowExecutionCoordinator.Instance.GetState(), cancellationToken);
+            return;
+        }
+
+        if (method == "POST" && path == "/api/execution/stop")
+        {
+            var stopped = FlowExecutionCoordinator.Instance.CancelCurrent();
+            await WriteJsonAsync(stream, 200, new
+            {
+                stopped,
+                message = stopped ? "已发送急停请求。" : "当前没有正在执行的流程。"
+            }, cancellationToken);
+            return;
+        }
+
         if (method == "GET"
             && segments.Length == 6
             && segments[0] == "api"
@@ -378,6 +395,18 @@ public sealed class RemoteEditorServer : IDisposable
             if (method == "POST" && segments.Length == 4 && segments[3] == "test-step")
             {
                 await WriteJsonAsync(stream, 200, await TestStepAsync(planId, ReadJson<AutomationStep>(body), cancellationToken), cancellationToken);
+                return;
+            }
+
+            if (method == "POST" && segments.Length == 4 && segments[3] == "run")
+            {
+                var plan = FindPlan(planId) ?? throw new InvalidOperationException("流程不存在。");
+                var result = FlowExecutionCoordinator.Instance.Start(plan);
+                await WriteJsonAsync(stream, result.Started ? 200 : 409, new
+                {
+                    started = result.Started,
+                    message = result.Message
+                }, cancellationToken);
                 return;
             }
 
