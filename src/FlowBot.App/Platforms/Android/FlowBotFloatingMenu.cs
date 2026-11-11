@@ -249,7 +249,10 @@ public static class FlowBotFloatingMenu
         {
             if (FlowExecutionCoordinator.Instance.CancelCurrent())
             {
-                Toast.MakeText(context, "已发送急停请求", ToastLength.Short)?.Show();
+                if (!ExecutionToastSettings.DisableExecutionToasts)
+                {
+                    Toast.MakeText(context, "已发送急停请求", ToastLength.Short)?.Show();
+                }
             }
 
             CollapseMenu();
@@ -263,7 +266,10 @@ public static class FlowBotFloatingMenu
             var startResult = FlowExecutionCoordinator.Instance.Start(plans[0]);
             if (!startResult.Started)
             {
-                Toast.MakeText(context, startResult.Message, ToastLength.Short)?.Show();
+                if (!ExecutionToastSettings.DisableExecutionToasts)
+                {
+                    Toast.MakeText(context, startResult.Message, ToastLength.Short)?.Show();
+                }
                 RefreshInternal();
                 return;
             }
@@ -276,12 +282,18 @@ public static class FlowBotFloatingMenu
                 if (result is not null)
                 {
                     var summary = result.Messages.Count > 0 ? result.Messages[^1] : (result.Succeeded ? "流程执行完成。" : "流程执行失败。");
-                    Toast.MakeText(context, summary, ToastLength.Short)?.Show();
+                    if (!ExecutionToastSettings.DisableExecutionToasts)
+                    {
+                        Toast.MakeText(context, summary, ToastLength.Short)?.Show();
+                    }
                 }
             }
             catch (Exception ex)
             {
-                Toast.MakeText(context, ex.Message, ToastLength.Short)?.Show();
+                if (!ExecutionToastSettings.DisableExecutionToasts)
+                {
+                    Toast.MakeText(context, ex.Message, ToastLength.Short)?.Show();
+                }
             }
 
             return;
@@ -449,7 +461,10 @@ public static class FlowBotFloatingMenu
             var startResult = FlowExecutionCoordinator.Instance.Start(plan);
             if (!startResult.Started)
             {
-                Toast.MakeText(context, startResult.Message, ToastLength.Short)?.Show();
+                if (!ExecutionToastSettings.DisableExecutionToasts)
+                {
+                    Toast.MakeText(context, startResult.Message, ToastLength.Short)?.Show();
+                }
                 RefreshInternal();
                 return;
             }
@@ -462,12 +477,18 @@ public static class FlowBotFloatingMenu
                 if (result is not null)
                 {
                     var summary = result.Messages.Count > 0 ? result.Messages[^1] : (result.Succeeded ? "流程执行完成。" : "流程执行失败。");
-                    Toast.MakeText(context, summary, ToastLength.Short)?.Show();
+                    if (!ExecutionToastSettings.DisableExecutionToasts)
+                    {
+                        Toast.MakeText(context, summary, ToastLength.Short)?.Show();
+                    }
                 }
             }
             catch (Exception ex)
             {
-                Toast.MakeText(context, ex.Message, ToastLength.Short)?.Show();
+                if (!ExecutionToastSettings.DisableExecutionToasts)
+                {
+                    Toast.MakeText(context, ex.Message, ToastLength.Short)?.Show();
+                }
             }
         };
 

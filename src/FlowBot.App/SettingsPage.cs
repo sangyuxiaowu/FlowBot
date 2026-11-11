@@ -22,6 +22,7 @@ public partial class SettingsPage : ContentPage
 
         ApplyServerState();
         ApplyFloatingButtonState();
+        ApplyExecutionToastState();
         ApplyExecutionLogState();
     }
 
@@ -121,6 +122,12 @@ public partial class SettingsPage : ContentPage
         ApplyExecutionLogState();
     }
 
+    private void OnDisableExecutionToastsToggled(object? sender, ToggledEventArgs e)
+    {
+        ExecutionToastSettings.DisableExecutionToasts = e.Value;
+        ApplyExecutionToastState();
+    }
+
     private void ApplyServerState()
     {
         _isApplyingState = true;
@@ -182,5 +189,14 @@ public partial class SettingsPage : ContentPage
 
         _logStateLabel.Text = "未保存识别小图";
         _logHintLabel.Text = "默认只保存文字日志，不附带截图";
+    }
+
+    private void ApplyExecutionToastState()
+    {
+        _disableExecutionToastsSwitch.IsToggled = ExecutionToastSettings.DisableExecutionToasts;
+        _executionToastStateLabel.Text = ExecutionToastSettings.DisableExecutionToasts ? "已禁用" : "已启用";
+        _executionToastHintLabel.Text = ExecutionToastSettings.DisableExecutionToasts
+            ? "流程执行时不显示开始失败、完成或异常提示"
+            : "流程执行结果会通过 Toast 提示";
     }
 }

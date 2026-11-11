@@ -66,7 +66,10 @@ public class FlowBotForegroundService : Service
         if (!startResult.Started)
         {
             UpdateNotification(plan.Name, startResult.Message);
-            Toast.MakeText(this, startResult.Message, ToastLength.Short)?.Show();
+            if (!ExecutionToastSettings.DisableExecutionToasts)
+            {
+                Toast.MakeText(this, startResult.Message, ToastLength.Short)?.Show();
+            }
             return;
         }
 
