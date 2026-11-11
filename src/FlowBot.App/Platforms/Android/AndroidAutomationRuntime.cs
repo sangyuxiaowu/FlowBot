@@ -30,6 +30,9 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
     private static readonly Lazy<PpOcrDetector> PpOcrDetectorInstance = new(CreatePpOcrDetector);
     private static readonly Lazy<PpOcrRecognizer> PpOcrRecognizerInstance = new(CreatePpOcrRecognizer);
 
+    private int? _savedMediaVolume;
+    private bool _savedMediaMuted;
+
     public string? LastTextRecognitionBackend { get; private set; }
 
     public string? LastRecognitionSnapshotPath { get; private set; }
@@ -632,6 +635,60 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
     {
         var service = RequireService();
         return service.SendSystemKeyAsync(systemKeyKind, cancellationToken);
+    }
+
+    public Task SetMediaMutedAsync(bool muted, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!muted && _savedMediaVolume is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var audioManager = Android.App.Application.Context.GetSystemService(Android.Content.Context.AudioService) as AudioManager
+            ?? throw new InvalidOperationException("无法获取系统音量服务。");
+        if (audioManager.IsVolumeFixed)
+        {
+            throw new InvalidOperationException("当前设备不允许调整媒体音量。");
+        }
+
+        if (muted)
+        {
+            if (_savedMediaVolume is null)
+            {
+                _savedMediaVolume = audioManager.GetStreamVolume(Android.Media.Stream.Music);
+                _savedMediaMuted = audioManager.IsStreamMute(Android.Media.Stream.Music);
+            }
+
+            audioManager.SetStreamVolume(Android.Media.Stream.Music, 0, VolumeNotificationFlags.RemoveSoundAndVibrate);
+            audioManager.AdjustStreamVolume(Android.Media.Stream.Music, Adjust.Mute, VolumeNotificationFlags.RemoveSoundAndVibrate);
+            if (audioManager.GetStreamVolume(Android.Media.Stream.Music) != 0)
+            {
+                throw new InvalidOperationException("系统未将媒体音量设为 0，请检查系统音量设置及应用权限。");
+            }
+        }
+        else
+        {
+            var originalVolume = Math.Clamp(_savedMediaVolume!.Value, 0,
+                audioManager.GetStreamMaxVolume(Android.Media.Stream.Music));
+            audioManager.AdjustStreamVolume(Android.Media.Stream.Music, Adjust.Unmute, VolumeNotificationFlags.RemoveSoundAndVibrate);
+            audioManager.SetStreamVolume(Android.Media.Stream.Music, originalVolume,
+                VolumeNotificationFlags.RemoveSoundAndVibrate);
+            if (_savedMediaMuted)
+            {
+                audioManager.AdjustStreamVolume(Android.Media.Stream.Music, Adjust.Mute, VolumeNotificationFlags.RemoveSoundAndVibrate);
+            }
+
+            if (audioManager.GetStreamVolume(Android.Media.Stream.Music) != originalVolume
+                || audioManager.IsStreamMute(Android.Media.Stream.Music) != _savedMediaMuted)
+            {
+                throw new InvalidOperationException("系统未恢复原媒体音量或静音状态，请检查系统音量设置。");
+            }
+
+            _savedMediaVolume = null;
+        }
+
+        return Task.CompletedTask;
     }
 
     private static Tone MapTone(ToneKind toneKind)

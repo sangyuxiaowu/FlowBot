@@ -812,6 +812,8 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
         targetStep.intentDataUri = targetStep.intentDataUri || '';
       } else if (k === StepKind.SystemKey) {
         targetStep.systemKeyKind = targetStep.systemKeyKind ?? 0;
+      } else if (k === StepKind.MediaMute) {
+        targetStep.mediaMuted = targetStep.mediaMuted ?? true;
       }
     }
 
@@ -2302,6 +2304,20 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
                       ))}
                     </select>
                   </div>
+                )}
+
+                {currentStep.kind === StepKind.MediaMute && (
+                  <label className="flex items-center justify-between gap-3 py-3 text-xs font-bold text-slate-300">
+                    <span>{currentStep.mediaMuted !== false ? '静音媒体并保存原音量' : '恢复原媒体音量'}</span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      aria-label="系统媒体静音"
+                      checked={currentStep.mediaMuted !== false}
+                      onChange={(e) => handleUpdateStepField('mediaMuted', e.target.checked)}
+                      className="h-4 w-4 accent-sky-500"
+                    />
+                  </label>
                 )}
 
                 {/* Common parameters duration speed */}

@@ -345,6 +345,12 @@ public static class FlowDslSerializer
                     .AppendLine(")");
                 break;
 
+            case AutomationStepKind.MediaMute:
+                builder.Append(indent).Append("mediaMute(")
+                    .Append(step.MediaMuted ? "true" : "false")
+                    .AppendLine(")");
+                break;
+
             default:
                 throw new InvalidOperationException($"暂不支持将步骤类型 {step.Kind} 导出为 DSL。");
         }
@@ -759,7 +765,8 @@ public static class FlowDslSerializer
                     || line.StartsWith("vibrate(", StringComparison.Ordinal)
                     || line.StartsWith("findAndTap(", StringComparison.Ordinal)
                     || line.StartsWith("launchApp(", StringComparison.Ordinal)
-                    || line.StartsWith("systemKey(", StringComparison.Ordinal))
+                    || line.StartsWith("systemKey(", StringComparison.Ordinal)
+                    || line.StartsWith("mediaMute(", StringComparison.Ordinal))
                 {
                     statements.Add(new StepStatement(ParseSingleStep(), _index + 1));
                     continue;
@@ -889,6 +896,23 @@ public static class FlowDslSerializer
                 var step = ParseSystemKey(line);
                 _index++;
                 return step;
+            }
+
+            if (line.StartsWith("mediaMute(", StringComparison.Ordinal))
+            {
+                var args = ParseCallArguments(line, "mediaMute(", ")");
+                if (args.Count != 1)
+                {
+                    throw CreateDiagnostic("mediaMute 需要一个布尔参数。");
+                }
+
+                _index++;
+                return new AutomationStep
+                {
+                    Name = "系统媒体静音",
+                    Kind = AutomationStepKind.MediaMute,
+                    MediaMuted = ParseBool(args[0])
+                };
             }
 
             throw CreateDiagnostic($"无法解析步骤：{line}");

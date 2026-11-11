@@ -48,6 +48,7 @@ export interface Step {
   intentAction?: string;
   intentDataUri?: string;
   systemKeyKind?: number;
+  mediaMuted?: boolean;
 }
 
 export interface Plan {
@@ -130,5 +131,6 @@ export enum StepKind {
   FindTap = 7,
   OcrSwitch = 8,
   LaunchApp = 9,
-  SystemKey = 10
+  SystemKey = 10,
+  MediaMute = 11
 }

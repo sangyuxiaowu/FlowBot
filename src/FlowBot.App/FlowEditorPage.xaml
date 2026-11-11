@@ -276,7 +276,16 @@
                                     Title="选择系统按键"
                                     Style="{StaticResource EditorPickerStyle}" />
                         </VerticalStackLayout>
-                        <VerticalStackLayout x:Name="_ocrSwitchEditor" Spacing="8" IsVisible="False">
+                           <Grid x:Name="_mediaMuteEditor" ColumnDefinitions="*,Auto" ColumnSpacing="10" IsVisible="False">
+                            <Label Text="系统媒体静音"
+                                FontSize="14"
+                                TextColor="{AppThemeBinding Light=#111827, Dark={StaticResource TextPrimaryDarkTheme}}"
+                                VerticalOptions="Center" />
+                            <Switch x:Name="_mediaMutedSwitch"
+                                 Grid.Column="1"
+                                 IsToggled="True" />
+                           </Grid>
+                           <VerticalStackLayout x:Name="_ocrSwitchEditor" Spacing="8" IsVisible="False">
                                 <Label Text="OCR 多分支设置" Style="{StaticResource EditorFieldLabelStyle}" />
                                 <Label Text="可在这里维护重叠阈值、DET 模式、当前分支名称、匹配规则和分支区域。分支步骤列表仍通过下方分支编辑器维护。"
                                 FontSize="12"

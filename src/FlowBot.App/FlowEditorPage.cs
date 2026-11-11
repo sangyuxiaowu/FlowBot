@@ -1660,6 +1660,7 @@ public partial class FlowEditorPage : ContentPage
         _findTapSearchEditor.IsVisible = kind == AutomationStepKind.FindAndTap;
         _launchAppEditor.IsVisible = kind == AutomationStepKind.LaunchApp;
         _systemKeyEditor.IsVisible = kind == AutomationStepKind.SystemKey;
+        _mediaMuteEditor.IsVisible = kind == AutomationStepKind.MediaMute;
         _ocrSwitchEditor.IsVisible = kind == AutomationStepKind.OcrBranchSwitch;
         _loopSettingsEditor.IsVisible = kind == AutomationStepKind.RepeatUntilText;
         _swipeEditor.IsVisible = kind == AutomationStepKind.Swipe;
@@ -1718,6 +1719,7 @@ public partial class FlowEditorPage : ContentPage
             AutomationStepKind.OcrBranchSwitch => $"{step.Name} | {kindName}：{AutomationDisplayNames.ToDisplayName(step.RecognitionMode)}，区域({step.Region.Left},{step.Region.Top},{step.Region.Width},{step.Region.Height})，分支 {step.OcrBranches.Count} 个，默认 {step.DefaultSteps.Count} 步，阈值 {step.OverlapThresholdPercent}% ，DET={(step.UseOcrDetection ? "开" : "关")}",
             AutomationStepKind.LaunchApp => $"{step.Name} | {kindName}：包名={step.PackageName}，Action={step.IntentAction}，Data={step.IntentDataUri}",
             AutomationStepKind.SystemKey => $"{step.Name} | {kindName}：{AutomationDisplayNames.ToDisplayName(step.SystemKeyKind)}",
+            AutomationStepKind.MediaMute => $"{step.Name} | {kindName}：{(step.MediaMuted ? "静音并保存原音量" : "恢复原音量")}",
             _ => step.Name
         };
     }
@@ -1740,6 +1742,7 @@ public partial class FlowEditorPage : ContentPage
             AutomationStepKind.OcrBranchSwitch => $"{kindName} · {AutomationDisplayNames.ToDisplayName(step.RecognitionMode)} · 区域 {step.Region.Left},{step.Region.Top},{step.Region.Width},{step.Region.Height} · 分支 {step.OcrBranches.Count} 个 · 默认 {step.DefaultSteps.Count} 步 · 阈值 {step.OverlapThresholdPercent}% · DET={(step.UseOcrDetection ? "开" : "关")}",
             AutomationStepKind.LaunchApp => $"{kindName} · 包名={step.PackageName} · Action={step.IntentAction} · Data={step.IntentDataUri}",
             AutomationStepKind.SystemKey => $"{kindName} · {AutomationDisplayNames.ToDisplayName(step.SystemKeyKind)}",
+            AutomationStepKind.MediaMute => $"{kindName} · {(step.MediaMuted ? "静音并保存原音量" : "恢复原音量")}",
             _ => kindName
         };
     }
@@ -1766,6 +1769,7 @@ public partial class FlowEditorPage : ContentPage
         _maxAttemptsEntry.Text = step.MaxAttempts.ToString();
         _intervalEntry.Text = step.IntervalMilliseconds.ToString();
         _useSystemToneSwitch.IsToggled = step.UseSystemTone;
+        _mediaMutedSwitch.IsToggled = step.MediaMuted;
         _useLastOcrMatchPointSwitch.IsToggled = step.UseLastOcrMatchPoint;
         SetPickerValue(_toneKindPicker, AutomationDisplayNames.ToDisplayName(step.ToneKind));
         SetPickerValue(_vibrationPatternPicker, AutomationDisplayNames.ToDisplayName(step.VibrationPattern));
@@ -1798,6 +1802,7 @@ public partial class FlowEditorPage : ContentPage
         _maxAttemptsEntry.Text = "5";
         _intervalEntry.Text = "800";
         _useSystemToneSwitch.IsToggled = true;
+        _mediaMutedSwitch.IsToggled = true;
         _useLastOcrMatchPointSwitch.IsToggled = false;
         _toneKindPicker.SelectedIndex = 0;
         _vibrationPatternPicker.SelectedIndex = 0;
@@ -1828,6 +1833,7 @@ public partial class FlowEditorPage : ContentPage
             ToneKind = GetSelectedToneKind(),
             VibrationPattern = GetSelectedVibrationPattern(),
             SystemKeyKind = GetSelectedSystemKeyKind(),
+            MediaMuted = _mediaMutedSwitch.IsToggled,
             UseLastOcrMatchPoint = _useLastOcrMatchPointSwitch.IsToggled
         };
 

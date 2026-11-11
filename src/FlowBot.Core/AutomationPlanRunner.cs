@@ -23,6 +23,8 @@ public interface IAutomationRuntime
     Task LaunchAppAsync(string packageName, string? action, string? dataUri, CancellationToken cancellationToken);
 
     Task SendSystemKeyAsync(SystemKeyKind systemKeyKind, CancellationToken cancellationToken);
+
+    Task SetMediaMutedAsync(bool muted, CancellationToken cancellationToken);
 }
 
 public interface IAutomationRuntimeDiagnostics
@@ -38,24 +40,35 @@ public sealed class AutomationPlanRunner
     {
         var details = new List<AutomationExecutionDetail>();
         var context = new ExecutionContext();
+        var succeeded = false;
 
         try
         {
             AddDetail(details, $"开始执行流程：{plan.Name}，主流程共 {plan.Steps.Count} 步。");
             await ExecuteStepsAsync(plan, plan.Steps, runtime, context, details, cancellationToken, "主流程");
             AddDetail(details, "流程执行完成。");
-            return new AutomationExecutionResult(true, details);
+            succeeded = true;
         }
         catch (OperationCanceledException)
         {
             AddDetail(details, "流程执行已取消。");
-            return new AutomationExecutionResult(false, details);
         }
         catch (Exception ex)
         {
             AddDetail(details, $"流程执行失败：{ex.Message}");
-            return new AutomationExecutionResult(false, details);
         }
+
+        try
+        {
+            await runtime.SetMediaMutedAsync(false, CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            AddDetail(details, $"恢复媒体音量失败：{ex.Message}");
+            succeeded = false;
+        }
+
+        return new AutomationExecutionResult(succeeded, details);
     }
 
     private async Task ExecuteStepsAsync(
@@ -135,6 +148,11 @@ public sealed class AutomationPlanRunner
                 case AutomationStepKind.SystemKey:
                     await runtime.SendSystemKeyAsync(step.SystemKeyKind, cancellationToken);
                     AddDetail(details, $"[{step.Name}] 已发送系统按键：{AutomationDisplayNames.ToDisplayName(step.SystemKeyKind)}。");
+                    break;
+
+                case AutomationStepKind.MediaMute:
+                    await runtime.SetMediaMutedAsync(step.MediaMuted, cancellationToken);
+                    AddDetail(details, $"[{step.Name}] {(step.MediaMuted ? "已静音系统媒体并保存原音量" : "已恢复原媒体音量")}。");
                     break;
 
                 default:
@@ -220,6 +238,24 @@ public sealed class AutomationPlanRunner
                 case AutomationStepKind.SystemKey:
                     await runtime.SendSystemKeyAsync(step.SystemKeyKind, cancellationToken);
                     AddDetail(details, $"已发送系统按键：{AutomationDisplayNames.ToDisplayName(step.SystemKeyKind)}。");
+                    break;
+
+                case AutomationStepKind.MediaMute:
+                    try
+                    {
+                        await runtime.SetMediaMutedAsync(step.MediaMuted, cancellationToken);
+                        if (step.MediaMuted)
+                        {
+                            await runtime.DelayAsync(3000, cancellationToken);
+                        }
+                    }
+                    finally
+                    {
+                        await runtime.SetMediaMutedAsync(false, CancellationToken.None);
+                    }
+                    AddDetail(details, step.MediaMuted
+                        ? "媒体静音测试已保持 3 秒，现已恢复原音量。"
+                        : "已恢复原媒体音量。");
                     break;
 
                 default:

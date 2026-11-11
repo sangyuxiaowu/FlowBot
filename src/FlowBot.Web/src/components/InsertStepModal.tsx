@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { 
   X, Plus, Code, HelpCircle, Pointer, RefreshCw, ArrowLeftRight, Play, 
   Volume2, Activity, Search, FileText, Settings, Compass, ChevronRight, Layers,
-  Crosshair, Scan, Smartphone, CornerDownLeft
+  Crosshair, Scan, Smartphone, CornerDownLeft, VolumeX
 } from 'lucide-react';
 import { Step, StepKind, BootstrapInfo, OcrBranchCase } from '../types';
 import { apiService } from '../apiService';
@@ -58,6 +58,7 @@ export function InsertStepModal({
   const [intentAction, setIntentAction] = useState('');
   const [intentDataUri, setIntentDataUri] = useState('');
   const [systemKeyKind, setSystemKeyKind] = useState<number>(0);
+  const [mediaMuted, setMediaMuted] = useState(true);
 
   // OcrSwitch branch lists
   const [ocrBranches, setOcrBranches] = useState<OcrBranchCase[]>([
@@ -295,6 +296,9 @@ export function InsertStepModal({
       case StepKind.SystemKey:
         setName('发送系统按键');
         break;
+      case StepKind.MediaMute:
+        setName('系统媒体静音');
+        break;
     }
   };
 
@@ -410,6 +414,8 @@ export function InsertStepModal({
         step.intentDataUri = intentDataUri || undefined;
       } else if (selectedKind === StepKind.SystemKey) {
         step.systemKeyKind = systemKeyKind;
+      } else if (selectedKind === StepKind.MediaMute) {
+        step.mediaMuted = mediaMuted;
       }
 
       // 2. Render plan DSL on the server
@@ -480,7 +486,8 @@ export function InsertStepModal({
     { kind: StepKind.Tone, label: '播音效 (Tone)', icon: Volume2, desc: '通过蜂鸣器播放设备提示音' },
     { kind: StepKind.Vibrate, label: '震动器 (Vibrate)', icon: Activity, desc: '触发设备马达按特定节奏振动' },
     { kind: StepKind.LaunchApp, label: '启动应用 (LaunchApp)', icon: Smartphone, desc: '根据包名拉起应用，并可附带 Intent 参数' },
-    { kind: StepKind.SystemKey, label: '系统按键 (SystemKey)', icon: CornerDownLeft, desc: '发送返回、桌面、最近任务、菜单等系统按键' }
+    { kind: StepKind.SystemKey, label: '系统按键 (SystemKey)', icon: CornerDownLeft, desc: '发送返回、桌面、最近任务、菜单等系统按键' },
+    { kind: StepKind.MediaMute, label: '系统媒体静音 (MediaMute)', icon: VolumeX, desc: '媒体音量' }
   ];
 
   return (
@@ -1012,6 +1019,20 @@ export function InsertStepModal({
                       </select>
                     </div>
                   </div>
+                )}
+
+                {selectedKind === StepKind.MediaMute && (
+                  <label className="flex items-center justify-between gap-3 py-3 text-xs font-bold text-slate-300">
+                    <span>{mediaMuted ? '静音媒体并保存原音量' : '恢复原媒体音量'}</span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      aria-label="系统媒体静音"
+                      checked={mediaMuted}
+                      onChange={(e) => setMediaMuted(e.target.checked)}
+                      className="h-4 w-4 accent-sky-500"
+                    />
+                  </label>
                 )}
 
                 {/* 9. OCR SWITCH (Multi OCR) STEP */}

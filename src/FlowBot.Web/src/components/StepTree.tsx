@@ -47,6 +47,9 @@ function getStepSummaryLabel(step: Step, bootstrap: BootstrapInfo | null): strin
     const keyName = bootstrap?.systemKeyKinds.find(x => x.value === (step.systemKeyKind ?? 0))?.display || `键值 ${step.systemKeyKind ?? 0}`;
     return `系统按键: ${keyName}`;
   }
+  if (step.kind === StepKind.MediaMute) {
+    return step.mediaMuted !== false ? '静音媒体并保存原音量' : '恢复原媒体音量';
+  }
   return `延时延迟时间: ${step.durationMilliseconds || 300} ms`;
 }
 

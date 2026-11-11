@@ -12,7 +12,8 @@ public enum AutomationStepKind
     FindAndTap,
     OcrBranchSwitch,
     LaunchApp,
-    SystemKey
+    SystemKey,
+    MediaMute
 }
 
 public enum SystemKeyKind
@@ -74,7 +75,8 @@ public static class AutomationDisplayNames
             [AutomationStepKind.FindAndTap] = "查找并点击",
             [AutomationStepKind.OcrBranchSwitch] = "OCR 多分支判断",
             [AutomationStepKind.LaunchApp] = "启动应用",
-            [AutomationStepKind.SystemKey] = "发送系统按键"
+            [AutomationStepKind.SystemKey] = "发送系统按键",
+            [AutomationStepKind.MediaMute] = "系统媒体静音"
         };
 
     private static readonly IReadOnlyDictionary<SystemKeyKind, string> SystemKeyKindNames =
@@ -350,6 +352,8 @@ public sealed class AutomationStep
     public string IntentDataUri { get; set; } = string.Empty;
 
     public SystemKeyKind SystemKeyKind { get; set; } = SystemKeyKind.Back;
+
+    public bool MediaMuted { get; set; } = true;
 }
 
 public sealed class AutomationPlan
