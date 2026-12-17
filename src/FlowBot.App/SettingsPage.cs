@@ -63,6 +63,12 @@ public partial class SettingsPage : ContentPage
         ApplyFloatingButtonState();
     }
 
+    private async void OnResetFloatingButtonPositionClicked(object? sender, EventArgs e)
+    {
+        FlowBotFloatingMenu.ResetPosition();
+        await DisplayAlertAsync("已重置", "悬浮按钮已恢复默认位置。", "确定");
+    }
+
     private async void OnServerSwitchToggled(object? sender, ToggledEventArgs e)
     {
         if (_isApplyingState)
@@ -165,7 +171,7 @@ public partial class SettingsPage : ContentPage
             }
 
             _floatingButtonHintLabel.Text = string.IsNullOrWhiteSpace(FlowBotFloatingMenu.LastErrorMessage)
-                ? "按钮会固定显示在右下角安全位置"
+                ? "长按按钮可拖动位置，位置会自动保存"
                 : FlowBotFloatingMenu.LastErrorMessage;
             return;
         }

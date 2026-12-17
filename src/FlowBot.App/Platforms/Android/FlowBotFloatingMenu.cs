@@ -19,6 +19,8 @@ public static class FlowBotFloatingMenu
     private static readonly object SyncRoot = new();
     private static bool _retryScheduled;
     private const float MenuTextSizeSp = 12f;
+    private const int DefaultRightMarginDp = 18;
+    private const int DefaultBottomMarginDp = 32;
 
     private static IWindowManager? _windowManager;
     private static ViewGroup? _activityHostView;
@@ -45,6 +47,24 @@ public static class FlowBotFloatingMenu
 
             EnsureInternal(context);
             RefreshInternal();
+        });
+    }
+
+    public static void ResetPosition()
+    {
+        FloatingButtonSettings.ResetPosition();
+        MainHandler.Post(() =>
+        {
+            if (_rootView is null)
+            {
+                return;
+            }
+
+            var context = Android.App.Application.Context;
+            var density = context.Resources?.DisplayMetrics?.Density ?? 1f;
+            SetPosition(
+                Dp(DefaultRightMarginDp, density),
+                Dp(DefaultBottomMarginDp, density) + GetNavigationBarHeight(context));
         });
     }
 
@@ -97,8 +117,9 @@ public static class FlowBotFloatingMenu
 
             var density = context.Resources?.DisplayMetrics?.Density ?? 1f;
             var fabSize = Dp(42, density);
-            var bottomMargin = Dp(32, density) + GetNavigationBarHeight(context);
-            var rightMargin = Dp(18, density);
+            var bottomMargin = Dp(FloatingButtonSettings.GetPositionY(DefaultBottomMarginDp), density)
+                + GetNavigationBarHeight(context);
+            var rightMargin = Dp(FloatingButtonSettings.GetPositionX(DefaultRightMarginDp), density);
 
             var layoutParams = new WindowManagerLayoutParams(
                 ViewGroup.LayoutParams.WrapContent,
@@ -229,7 +250,7 @@ public static class FlowBotFloatingMenu
         _fabView.Background = BuildIdleFabBackground();
         _fabView.SetScaleType(ImageView.ScaleType.CenterInside);
         _fabView.SetPadding(0, 0, 0, 0);
-        _fabView.Click += (_, _) => OnFabClicked(context);
+        _fabView.SetOnTouchListener(new FabTouchListener(context));
 
         var fabParams = new LinearLayout.LayoutParams(fabSize, fabSize)
         {
@@ -377,6 +398,184 @@ public static class FlowBotFloatingMenu
         }
 
         _rootView.RequestLayout();
+    }
+
+    private static void SetPosition(int x, int y)
+    {
+        if (_rootView is null)
+        {
+            return;
+        }
+
+        if (_layoutParams is not null && _windowManager is not null)
+        {
+            _layoutParams.X = x;
+            _layoutParams.Y = y;
+            try
+            {
+                _windowManager.UpdateViewLayout(_rootView, _layoutParams);
+            }
+            catch (Exception ex)
+            {
+                LastErrorMessage = $"悬浮按钮位置更新失败：{ex.Message}";
+            }
+
+            return;
+        }
+
+        if (_rootView.LayoutParameters is not FrameLayout.LayoutParams frameLayoutParams)
+        {
+            return;
+        }
+
+        frameLayoutParams.RightMargin = x;
+        frameLayoutParams.BottomMargin = y;
+        _rootView.LayoutParameters = frameLayoutParams;
+    }
+
+    private static (int X, int Y) GetCurrentPosition()
+    {
+        if (_layoutParams is not null)
+        {
+            return (_layoutParams.X, _layoutParams.Y);
+        }
+
+        if (_rootView?.LayoutParameters is FrameLayout.LayoutParams frameLayoutParams)
+        {
+            return (frameLayoutParams.RightMargin, frameLayoutParams.BottomMargin);
+        }
+
+        return (0, 0);
+    }
+
+    private static void SaveCurrentPosition(Context context)
+    {
+        var (x, y) = GetCurrentPosition();
+        var density = context.Resources?.DisplayMetrics?.Density ?? 1f;
+        var navigationBarHeight = GetNavigationBarHeight(context);
+        FloatingButtonSettings.SavePosition(
+            (int)Math.Round(x / density),
+            (int)Math.Round(Math.Max(0, y - navigationBarHeight) / density));
+    }
+
+    private static void UpdatePositionFromDrag(Context context, int startX, int startY, float deltaX, float deltaY)
+    {
+        var metrics = context.Resources?.DisplayMetrics;
+        var rootWidth = Math.Max(1, _rootView?.MeasuredWidth ?? 1);
+        var rootHeight = Math.Max(1, _rootView?.MeasuredHeight ?? 1);
+        var maxX = Math.Max(0, (metrics?.WidthPixels ?? rootWidth) - rootWidth);
+        var maxY = Math.Max(0, (metrics?.HeightPixels ?? rootHeight) - rootHeight);
+        SetPosition(
+            Math.Clamp(startX - (int)Math.Round(deltaX), 0, maxX),
+            Math.Clamp(startY - (int)Math.Round(deltaY), 0, maxY));
+    }
+
+    private sealed class FabTouchListener(Context context) : Java.Lang.Object, View.IOnTouchListener
+    {
+        private readonly int _touchSlop = ViewConfiguration.Get(context)?.ScaledTouchSlop ?? 8;
+        private View? _view;
+        private float _downRawX;
+        private float _downRawY;
+        private int _startX;
+        private int _startY;
+        private bool _longPressPending;
+        private bool _longPressTriggered;
+        private bool _dragging;
+        private bool _moved;
+
+        public bool OnTouch(View? view, MotionEvent? motionEvent)
+        {
+            if (view is null || motionEvent is null)
+            {
+                return false;
+            }
+
+            switch (motionEvent.ActionMasked)
+            {
+                case MotionEventActions.Down:
+                    _view = view;
+                    _downRawX = motionEvent.RawX;
+                    _downRawY = motionEvent.RawY;
+                    (_startX, _startY) = GetCurrentPosition();
+                    _longPressPending = true;
+                    _longPressTriggered = false;
+                    _dragging = false;
+                    _moved = false;
+                    MainHandler.PostDelayed(BeginLongPress, ViewConfiguration.LongPressTimeout);
+                    return true;
+
+                case MotionEventActions.Move:
+                    var deltaX = motionEvent.RawX - _downRawX;
+                    var deltaY = motionEvent.RawY - _downRawY;
+                    if (!_dragging && Math.Abs(deltaX) + Math.Abs(deltaY) > _touchSlop)
+                    {
+                        _moved = true;
+                        if (_longPressPending)
+                        {
+                            _longPressPending = false;
+                            MainHandler.RemoveCallbacks(BeginLongPress);
+                        }
+                    }
+
+                    if (_dragging)
+                    {
+                        _moved = true;
+                        UpdatePositionFromDrag(context, _startX, _startY, deltaX, deltaY);
+                    }
+
+                    return true;
+
+                case MotionEventActions.Up:
+                    MainHandler.RemoveCallbacks(BeginLongPress);
+                    _longPressPending = false;
+                    if (_dragging && _moved)
+                    {
+                        SaveCurrentPosition(context);
+                    }
+                    else if (!_longPressTriggered && !_moved)
+                    {
+                        OnFabClicked(context);
+                    }
+
+                    ResetGesture();
+                    return true;
+
+                case MotionEventActions.Cancel:
+                    MainHandler.RemoveCallbacks(BeginLongPress);
+                    if (_dragging && _moved)
+                    {
+                        SaveCurrentPosition(context);
+                    }
+
+                    ResetGesture();
+                    return true;
+
+                default:
+                    return true;
+            }
+        }
+
+        private void BeginLongPress()
+        {
+            if (!_longPressPending || _view is null)
+            {
+                return;
+            }
+
+            _longPressPending = false;
+            _longPressTriggered = true;
+            _dragging = true;
+            _view.PerformHapticFeedback(FeedbackConstants.LongPress);
+        }
+
+        private void ResetGesture()
+        {
+            _view = null;
+            _longPressPending = false;
+            _longPressTriggered = false;
+            _dragging = false;
+            _moved = false;
+        }
     }
 
     private static void BindQuickLaunchItems(Context context, LinearLayout container)
