@@ -21,8 +21,14 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
     private static readonly Lazy<PpOcrRecognizer> PpOcrRecognizerInstance = new(CreatePpOcrRecognizer);
     private static readonly SemaphoreSlim OcrGate = new(1, 1);
 
+    private readonly bool _saveRecognitionSnapshots;
     private int? _savedMediaVolume;
     private bool _savedMediaMuted;
+
+    public AndroidAutomationRuntime(bool saveRecognitionSnapshots = true)
+    {
+        _saveRecognitionSnapshots = saveRecognitionSnapshots;
+    }
 
     public string? LastTextRecognitionBackend { get; private set; }
 
@@ -43,11 +49,11 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         var service = RequireService();
         LastTextRecognitionBackend = "Android 无障碍节点";
         var text = service.GetTextInRegion(region);
-        if (ExecutionLogSettings.SaveRecognitionSnapshots)
+        if (_saveRecognitionSnapshots && ExecutionLogSettings.SaveRecognitionSnapshots)
         {
             using var screenshot = await service.TakeScreenshotBitmapAsync(cancellationToken);
             using var cropped = CropBitmap(screenshot, region);
-            LastRecognitionSnapshotPath = SaveRecognitionSnapshot(cropped);
+            LastRecognitionSnapshotPath = _saveRecognitionSnapshots ? SaveRecognitionSnapshot(cropped) : null;
         }
 
         return text;
@@ -107,7 +113,7 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         var service = RequireService();
         using var screenshot = await service.TakeScreenshotBitmapAsync(cancellationToken);
         using var searchBitmap = CropBitmapWithOffset(screenshot, region, out var offsetX, out var offsetY);
-        LastRecognitionSnapshotPath = SaveRecognitionSnapshot(searchBitmap);
+        LastRecognitionSnapshotPath = _saveRecognitionSnapshots ? SaveRecognitionSnapshot(searchBitmap) : null;
         return DetectOcrCandidates(searchBitmap, offsetX, offsetY, useDetection, cancellationToken: cancellationToken);
     }
 

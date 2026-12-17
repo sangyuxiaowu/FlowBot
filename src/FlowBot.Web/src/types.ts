@@ -51,6 +51,18 @@ export interface Step {
   mediaMuted?: boolean;
 }
 
+export interface FlowTrigger {
+  enabled: boolean;
+  repeat: boolean;
+  recognitionMode: number;
+  region: Region;
+  expectedText: string;
+  matchMode: number;
+  intervalMilliseconds: number;
+  similarityPercent: number;
+  templatePngBase64: string;
+}
+
 export interface Plan {
   id?: string;
   name: string;
@@ -60,6 +72,7 @@ export interface Plan {
   mode?: 'easy' | 'advanced';
   sourceText?: string;
   screenshotImagePath?: string;
+  trigger?: FlowTrigger | null;
   stepCount?: number;
   hasScreenshot?: boolean;
 }

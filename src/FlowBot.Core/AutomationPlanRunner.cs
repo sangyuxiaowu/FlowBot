@@ -444,7 +444,7 @@ public sealed class AutomationPlanRunner
         return ((int)Math.Round(context.LastOcrMatchPoint.X), (int)Math.Round(context.LastOcrMatchPoint.Y));
     }
 
-    private static bool IsMatch(string actualText, string expectedText, TextMatchMode mode)
+    public static bool IsMatch(string actualText, string expectedText, TextMatchMode mode)
     {
         var comparison = StringComparison.OrdinalIgnoreCase;
         return mode switch

@@ -99,7 +99,8 @@ public class FlowBotForegroundService : Service
         var executionState = FlowExecutionCoordinator.Instance.GetState();
         if (executionState.IsRunning)
         {
-            return (executionState.PlanName ?? "流程执行中", "点击悬浮按钮可急停");
+            return (executionState.PlanName ?? "流程执行中",
+                executionState.IsTriggerMonitoring ? "触发器监听中 · 点击悬浮按钮可急停" : "点击悬浮按钮可急停");
         }
 
         if (RemoteEditorServer.Instance.IsRunning)

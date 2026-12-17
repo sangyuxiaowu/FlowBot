@@ -195,6 +195,41 @@
             </Border>
 
             <Border Style="{StaticResource EditorSectionStyle}">
+                <VerticalStackLayout Spacing="10">
+                    <Label Text="启动触发器" FontSize="18" FontAttributes="Bold" />
+                    <Label Text="启动流程后持续检测；命中后执行下方步骤。多次模式需目标消失后再次出现。" FontSize="13" />
+                    <HorizontalStackLayout Spacing="12">
+                        <Label Text="启用触发器" VerticalOptions="Center" />
+                        <Switch x:Name="_triggerEnabledSwitch" />
+                        <Label Text="多次触发" VerticalOptions="Center" />
+                        <Switch x:Name="_triggerRepeatSwitch" />
+                    </HorizontalStackLayout>
+                    <Label Text="识别方式" Style="{StaticResource EditorFieldLabelStyle}" />
+                    <Picker x:Name="_triggerModePicker" Style="{StaticResource EditorPickerStyle}" />
+                    <Label Text="检测区域（屏幕像素）" Style="{StaticResource EditorFieldLabelStyle}" />
+                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="6">
+                        <Entry x:Name="_triggerLeftEntry" Placeholder="Left" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                        <Entry x:Name="_triggerTopEntry" Grid.Column="1" Placeholder="Top" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                        <Entry x:Name="_triggerWidthEntry" Grid.Column="2" Placeholder="Width" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                        <Entry x:Name="_triggerHeightEntry" Grid.Column="3" Placeholder="Height" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                    </Grid>
+                    <Label Text="目标文字与文字匹配方式（文字识别时使用）" Style="{StaticResource EditorFieldLabelStyle}" />
+                    <Entry x:Name="_triggerTextEntry" Placeholder="目标文字" Style="{StaticResource EditorInputStyle}" />
+                    <Picker x:Name="_triggerMatchPicker" Style="{StaticResource EditorPickerStyle}" />
+                    <Label Text="检测间隔（毫秒，至少 100）" Style="{StaticResource EditorFieldLabelStyle}" />
+                    <Entry x:Name="_triggerIntervalEntry" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                    <Label Text="图片相似度（1–100，图片识别时使用）" Style="{StaticResource EditorFieldLabelStyle}" />
+                    <Entry x:Name="_triggerSimilarityEntry" Keyboard="Numeric" Style="{StaticResource EditorInputStyle}" />
+                    <Label x:Name="_triggerTemplateLabel" FontSize="13" />
+                    <Button Text="从上方测试截图截取区域作为模板" Style="{StaticResource EditorSecondaryButtonStyle}" Clicked="OnCaptureTriggerTemplateClicked" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Button Text="保存触发器" Style="{StaticResource EditorPrimaryButtonStyle}" Clicked="OnSaveTriggerClicked" />
+                        <Button Grid.Column="1" Text="测试触发器" Style="{StaticResource EditorSecondaryButtonStyle}" Clicked="OnTestTriggerClicked" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Border Style="{StaticResource EditorSectionStyle}">
                 <VerticalStackLayout Spacing="12">
                     <Grid ColumnDefinitions="4,*" ColumnSpacing="10">
                         <BoxView WidthRequest="4"

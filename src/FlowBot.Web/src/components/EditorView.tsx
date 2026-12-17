@@ -37,7 +37,8 @@ import {
   AccessibilityNode, 
   OcrBranchCase, 
   StepKind,
-  Region
+  Region,
+  FlowTrigger
 } from '../types';
 import { 
   getListByPath, 
@@ -52,6 +53,8 @@ import AccessibilityTreePanel from './AccessibilityTreePanel';
 import StepTree from './StepTree';
 import { DslCodeEditor } from './DslCodeEditor';
 import { InsertStepModal } from './InsertStepModal';
+import { TriggerEditorModal } from './TriggerEditorModal';
+import { updateTriggerHeader } from '../utils/triggerHeader';
 
 interface EditorViewProps {
   onNavigateToLogs: () => void;
@@ -184,6 +187,8 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
   // Advanced Editor Text Value
   const [dslSource, setDslSource] = useState<string>('');
   const [isInsertModalOpen, setIsInsertModalOpen] = useState(false);
+  const [triggerEditor, setTriggerEditor] = useState<{ trigger: FlowTrigger | null } | null>(null);
+  const dslSyncVersion = useRef(0);
 
   const handleInsertStepDsl = (stepCode: string) => {
     const el = document.getElementById('dsl-code-textarea') as HTMLTextAreaElement;
@@ -316,12 +321,14 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
     const merged: Plan = {
       ...JSON.parse(JSON.stringify(targetPlan)),
       id: currentPlanId,
-      mode: 'easy'
+      mode: 'easy',
+      sourceText: ''
     };
 
+    const version = ++dslSyncVersion.current;
     try {
       const compiled = await apiService.renderExchange(merged);
-      setDslSource(compiled);
+      if (version === dslSyncVersion.current) setDslSource(compiled);
     } catch (err: any) {
       console.error(err);
     }
@@ -329,6 +336,7 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
 
   const loadPlanDetails = async (id: string) => {
     try {
+      dslSyncVersion.current++;
       const plan = await apiService.getPlan(id);
       setCurrentPlanId(plan.id || id);
       
@@ -340,7 +348,8 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
         steps: plan.steps || [],
         mode: plan.mode || 'easy',
         sourceText: plan.sourceText || '',
-        screenshotImagePath: plan.screenshotImagePath || ''
+        screenshotImagePath: plan.screenshotImagePath || '',
+        trigger: plan.trigger
       };
 
       setCurrentPlan(cleaned);
@@ -459,7 +468,8 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
         steps: saved.steps || [],
         mode: saved.mode || 'easy',
         sourceText: saved.sourceText || dslSource,
-        screenshotImagePath: saved.screenshotImagePath || ''
+        screenshotImagePath: saved.screenshotImagePath || '',
+        trigger: saved.trigger
       };
 
       setCurrentPlan(cleaned);
@@ -512,12 +522,14 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
   const handleToggleMode = async () => {
     if (!currentPlan) return;
     
+    dslSyncVersion.current++;
     setLoading(true);
     try {
       if (editorMode === 'easy') {
         // Save first then transition
         let updatedPlan = { ...currentPlan };
         updatedPlan.mode = 'advanced';
+        updatedPlan.sourceText = '';
         
         // Render current to raw DSL
         const compiled = await apiService.renderExchange(updatedPlan);
@@ -554,7 +566,8 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
           steps: saved.steps || [],
           mode: 'easy',
           sourceText: '',
-          screenshotImagePath: saved.screenshotImagePath || ''
+          screenshotImagePath: saved.screenshotImagePath || '',
+          trigger: saved.trigger
         };
 
         setCurrentPlan(cleaned);
@@ -574,6 +587,40 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
     } finally {
       setLoading(false);
     }
+  };
+
+  const openTriggerEditor = async () => {
+    if (!currentPlan) return;
+    try {
+      let trigger = currentPlan.trigger ?? null;
+      if (editorMode === 'advanced') {
+        const parsed = await apiService.parseExchange(dslSource);
+        trigger = parsed.plan.trigger ?? null;
+      }
+      setTriggerEditor({ trigger });
+    } catch (err) {
+      onShowMessage('打开触发器设置失败，请先修正 DSL：' + (err instanceof Error ? err.message : String(err)));
+    }
+  };
+
+  const applyTrigger = (trigger: FlowTrigger | null) => {
+    if (!currentPlan) return;
+    const updated = { ...currentPlan, trigger };
+    setCurrentPlan(updated);
+    if (editorMode === 'advanced') {
+      dslSyncVersion.current++;
+      setDslSource(previous => updateTriggerHeader(previous, trigger));
+    } else {
+      void syncRawDsl(updated);
+    }
+    setTriggerEditor(null);
+    onShowMessage('触发器已应用，请保存流程。');
+  };
+
+  const refreshTriggerScreenshot = async () => {
+    const plan = await apiService.getPlan(currentPlanId);
+    setCurrentPlan(previous => previous ? { ...previous, screenshotImagePath: plan.screenshotImagePath } : null);
+    setShotVersion(Date.now());
   };
 
   const handleFormatDsl = async () => {
@@ -1373,6 +1420,14 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => void openTriggerEditor()}
+                  className="inline-flex items-center gap-1.5 py-2 px-3 border border-sky-800/40 bg-sky-950/40 hover:bg-sky-900/30 text-sky-400 font-bold rounded-xl text-xs transition cursor-pointer"
+                >
+                  <Crosshair className="h-3.5 w-3.5" />
+                  启动触发器
+                </button>
                 <button
                   onClick={handleToggleMode}
                   className="inline-flex items-center gap-1.5 py-2 px-3 border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 font-bold rounded-xl text-xs transition cursor-pointer"
@@ -2452,6 +2507,18 @@ export default function EditorView({ onNavigateToLogs, onShowMessage }: EditorVi
         shotVersion={shotVersion}
         onCaptureScreenshot={handleCaptureScreen}
       />
+      {currentPlan && triggerEditor && (
+        <TriggerEditorModal
+          planId={currentPlanId}
+          initialTrigger={triggerEditor.trigger}
+          bootstrap={bootstrap}
+          hasScreenshot={!!currentPlan.screenshotImagePath}
+          shotVersion={shotVersion}
+          onScreenshotChanged={refreshTriggerScreenshot}
+          onApply={applyTrigger}
+          onClose={() => setTriggerEditor(null)}
+        />
+      )}
     </div>
   );
 }

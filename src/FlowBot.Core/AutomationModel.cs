@@ -57,6 +57,34 @@ public enum TextRecognitionMode
     PpOcrV6Small
 }
 
+public enum TriggerRecognitionMode
+{
+    AccessibilityText,
+    PpOcrV6Small,
+    Image
+}
+
+public sealed class FlowTrigger
+{
+    public bool Enabled { get; set; }
+
+    public bool Repeat { get; set; }
+
+    public TriggerRecognitionMode RecognitionMode { get; set; }
+
+    public ScreenRegion Region { get; set; } = new();
+
+    public string ExpectedText { get; set; } = string.Empty;
+
+    public TextMatchMode MatchMode { get; set; } = TextMatchMode.Contains;
+
+    public int IntervalMilliseconds { get; set; } = 500;
+
+    public int SimilarityPercent { get; set; } = 95;
+
+    public string TemplatePngBase64 { get; set; } = string.Empty;
+}
+
 /// <summary>
 /// 提供步骤类型、文本匹配模式的中文显示名称，并支持显示名与枚举之间的相互转换。
 /// </summary>
@@ -371,6 +399,8 @@ public sealed class AutomationPlan
     public string SourceText { get; set; } = string.Empty;
 
     public string ScreenshotImagePath { get; set; } = string.Empty;
+
+    public FlowTrigger? Trigger { get; set; }
 
     public List<AutomationStep> Steps { get; set; } = [];
 }

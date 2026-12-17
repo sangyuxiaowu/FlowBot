@@ -19,7 +19,7 @@ interface InsertStepModalProps {
 }
 
 export function InsertStepModal({ 
-  isOpen, onClose, onInsert, bootstrap, currentPlanId, shotVersion, onCaptureScreenshot 
+  isOpen, onClose, onInsert, bootstrap, currentPlanId, shotVersion, onCaptureScreenshot
 }: InsertStepModalProps) {
   const [selectedKind, setSelectedKind] = useState<StepKind>(StepKind.Tap);
   const [name, setName] = useState('点击操作');

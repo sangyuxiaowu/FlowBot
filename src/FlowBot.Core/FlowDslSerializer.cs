@@ -21,6 +21,8 @@ public sealed class FlowDslDocument
 
     public string BodyText { get; set; } = string.Empty;
 
+    public FlowTrigger? Trigger { get; set; }
+
     public FlowDslEasySubsetAnalysis EasySubset { get; set; } = FlowDslEasySubsetAnalysis.Supported;
 
     public AutomationPlan Plan { get; set; } = new();
@@ -113,6 +115,7 @@ public static class FlowDslSerializer
             var parsed = Parse(plan.SourceText).Document;
             parsed.Name = string.IsNullOrWhiteSpace(plan.Name) ? parsed.Name : plan.Name;
             parsed.Description = plan.Description ?? string.Empty;
+            parsed.Trigger = plan.Trigger;
             parsed.Mode = string.IsNullOrWhiteSpace(plan.Mode) ? mode : plan.Mode;
             parsed.Date = (now ?? DateTimeOffset.Now).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             return Serialize(parsed);
@@ -126,6 +129,7 @@ public static class FlowDslSerializer
             Schema = 2,
             Mode = string.IsNullOrWhiteSpace(plan.Mode) ? (string.IsNullOrWhiteSpace(mode) ? "easy" : mode) : plan.Mode,
             Language = LanguageVersion,
+            Trigger = plan.Trigger,
             Plan = Clone(plan)
         };
 
@@ -147,6 +151,10 @@ public static class FlowDslSerializer
         WriteHeader(builder, "schema", document.Schema.ToString(CultureInfo.InvariantCulture));
         WriteHeader(builder, "mode", string.IsNullOrWhiteSpace(document.Mode) ? "easy" : document.Mode);
         WriteHeader(builder, "lang", string.IsNullOrWhiteSpace(document.Language) ? LanguageVersion : document.Language);
+        if (document.Trigger is not null)
+        {
+            WriteHeader(builder, "trigger", JsonSerializer.Serialize(document.Trigger, JsonOptions));
+        }
         builder.AppendLine();
 
         if (!string.IsNullOrWhiteSpace(document.BodyText))
@@ -605,6 +613,7 @@ public static class FlowDslSerializer
                 {
                     Name = string.IsNullOrWhiteSpace(document.Name) ? "FlowBot 默认流程" : document.Name,
                     Description = document.Description ?? string.Empty,
+                    Trigger = document.Trigger,
                     Steps = CompileFunction(mainFlow, new HashSet<string>(StringComparer.Ordinal))
                 };
                 document.BodyText = CaptureOriginalBodyText(bodyStartIndex);
@@ -1046,6 +1055,10 @@ public static class FlowDslSerializer
                             break;
                         case "lang":
                             document.Language = value;
+                            break;
+                        case "trigger":
+                            document.Trigger = JsonSerializer.Deserialize<FlowTrigger>(value, JsonOptions)
+                                ?? throw new InvalidOperationException("触发器配置不能为空。");
                             break;
                     }
                 }

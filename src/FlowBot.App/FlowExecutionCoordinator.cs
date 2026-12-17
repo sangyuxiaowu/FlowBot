@@ -25,6 +25,8 @@ public sealed class FlowExecutionState
     public string? PlanId { get; init; }
 
     public string? PlanName { get; init; }
+
+    public bool IsTriggerMonitoring { get; init; }
 }
 
 public sealed class FlowExecutionCoordinator
@@ -36,6 +38,7 @@ public sealed class FlowExecutionCoordinator
     private Task<AutomationExecutionResult>? _currentRunTask;
     private string? _currentPlanId;
     private string? _currentPlanName;
+    private bool _isTriggerMonitoring;
 
     public static FlowExecutionCoordinator Instance { get; } = new();
 
@@ -49,7 +52,8 @@ public sealed class FlowExecutionCoordinator
             {
                 IsRunning = _currentRunSource is not null,
                 PlanId = _currentPlanId,
-                PlanName = _currentPlanName
+                PlanName = _currentPlanName,
+                IsTriggerMonitoring = _isTriggerMonitoring
             };
         }
     }
@@ -91,6 +95,7 @@ public sealed class FlowExecutionCoordinator
             _currentRunSource = cancellationSource;
             _currentPlanId = plan.Id;
             _currentPlanName = plan.Name;
+            _isTriggerMonitoring = plan.Trigger is { Enabled: true };
             _currentRunTask = Task.Run(() => RunCoreAsync(plan, cancellationSource));
             NotifyStateChanged();
             return new FlowExecutionStartResult(true, $"已开始执行“{plan.Name}”。", _currentRunTask);
@@ -116,8 +121,35 @@ public sealed class FlowExecutionCoordinator
         AutomationExecutionResult result;
         try
         {
-            var runtime = new AndroidAutomationRuntime();
-            result = await _runner.RunAsync(plan, runtime, cancellationSource.Token);
+            if (plan.Trigger is { Enabled: true } trigger)
+            {
+                var detector = new FlowTriggerDetector(trigger);
+                await FlowTriggerMonitor.RunAsync(
+                    trigger.Repeat,
+                    trigger.IntervalMilliseconds,
+                    detector.IsMatchedAsync,
+                    async token =>
+                    {
+                        var executionResult = await _runner.RunAsync(plan, new AndroidAutomationRuntime(), token);
+                        ExecutionLogStore.Append(plan.Name, executionResult);
+                        token.ThrowIfCancellationRequested();
+                        if (!executionResult.Succeeded)
+                        {
+                            throw new InvalidOperationException(string.Join(" ", executionResult.Messages));
+                        }
+                    },
+                    cancellationSource.Token);
+                result = new AutomationExecutionResult(true, [new AutomationExecutionDetail("触发执行完成。")]);
+            }
+            else
+            {
+                result = await _runner.RunAsync(plan, new AndroidAutomationRuntime(), cancellationSource.Token);
+            }
+            ExecutionLogStore.Append(plan.Name, result);
+        }
+        catch (OperationCanceledException) when (cancellationSource.IsCancellationRequested)
+        {
+            result = new AutomationExecutionResult(false, [new AutomationExecutionDetail("流程监听或执行已取消。")]);
             ExecutionLogStore.Append(plan.Name, result);
         }
         catch (Exception ex)
@@ -137,6 +169,7 @@ public sealed class FlowExecutionCoordinator
                     _currentRunTask = null;
                     _currentPlanId = null;
                     _currentPlanName = null;
+                    _isTriggerMonitoring = false;
                 }
             }
 

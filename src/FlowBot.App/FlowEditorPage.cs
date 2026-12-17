@@ -82,6 +82,7 @@ public partial class FlowEditorPage : ContentPage
         _toneKindPicker.SelectedIndex = 0;
         _vibrationPatternPicker.SelectedIndex = 0;
         _systemKeyKindPicker.SelectedIndex = 0;
+        InitializeTriggerEditor();
         UpdateStepFieldVisibility();
         RefreshBranchList();
         RefreshLoopList();
@@ -103,6 +104,13 @@ public partial class FlowEditorPage : ContentPage
 
     private void SavePlans(string? currentPlanId = null)
     {
+        if (_currentPlan is { Trigger.Enabled: true } && !_isAdvancedMode)
+        {
+            var editablePlan = FlowDslSerializer.Clone(_currentPlan);
+            editablePlan.SourceText = string.Empty;
+            _currentPlan.SourceText = FlowDslSerializer.Serialize(editablePlan, "easy");
+        }
+
         _defaultPlanId = ResolveDefaultPlanId(currentPlanId ?? _defaultPlanId ?? PlanStore.Load().CurrentPlanId);
         PlanStore.Save(_plans, _defaultPlanId);
         FlowBotForegroundService.Start(Android.App.Application.Context, FlowBotForegroundService.ActionRefreshNotification);
@@ -134,6 +142,7 @@ public partial class FlowEditorPage : ContentPage
             _flowDescriptionEditor.Text = string.Empty;
             _screenshotImageLabel.Text = "未设置测试截图";
             _advancedSourceEditor.Text = string.Empty;
+            ApplyTriggerToUi(null);
             _isApplyingCurrentPlan = false;
             _stepCollectionView.ItemsSource = null;
             _selectedBranchOwnerIndex = -1;
@@ -152,6 +161,7 @@ public partial class FlowEditorPage : ContentPage
         _flowMetaLabel.Text = $"共 {_currentPlan.Steps.Count} 个步骤，编辑后会自动保存。";
         _flowDescriptionEditor.Text = _currentPlan.Description;
         _advancedSourceEditor.Text = _currentPlan.SourceText;
+        ApplyTriggerToUi(_currentPlan.Trigger);
         UpdateScreenshotImageLabel();
         _isApplyingCurrentPlan = false;
         RefreshStepList();
