@@ -11,7 +11,7 @@ FlowBot 是一个基于 **.NET MAUI / .NET 10** 的 Android 自动化编排工�
 - 坐标与区域定位：点击坐标、滑动路径、文字识别区域都提供独立高亮按钮，方便在真实屏幕位置校准。
 - 单步骤测试：可单独测试主步骤、条件分支步骤和循环体步骤，并在屏幕上闪烁提示位置、区域或 OCR 命中框。
 - 条件与循环：支持文字条件判断、命中 / 未命中分支，以及“重复直到文字出现”的循环体编排。
-- 双通道文字能力：既支持 Android 无障碍节点文本，也支持 PP-OCRv6 small 模型做截图 OCR。
+- 双通道文字能力：既支持 Android 无障碍节点文本，也支持 SimdPaddleOCR PP-OCRv6 small 模型做截图 OCR。
 - 查找并点击：支持按无障碍节点条件或 OCR 文本结果定位目标，并自动点击命中区域。
 - 导入导出：流程统一导出为基于 DSL 的 `.fbot` 文件，也可从文件选择器或系统打开方式导入。
 - 远程 Web 编辑：手机开启远程编辑后，可在同一局域网电脑浏览器中编辑流程、捕获 / 上传流程截图、框选坐标区域、测试 OCR 步骤或 FindAndTap OCR 步骤，并下载或拖入 `.fbot` 流程文件。
@@ -33,16 +33,12 @@ FlowBot 是一个基于 **.NET MAUI / .NET 10** 的 Android 自动化编排工�
 
 - 文字识别相关步骤支持两种识别方式：`无障碍文本` 与 `PP-OCRv6 小模型`。
 - `无障碍文本` 依赖当前界面的无障碍节点树，适合可访问文本完整的应用界面。
-- `PP-OCRv6 小模型` 使用应用内置的检测模型和识别模型，对截图区域执行 `det -> rec` 流程。
+- `PP-OCRv6 小模型` 使用 `SimdPaddleOCR` 和内置的 PP-OCRv6 small 模型，对截图区域执行 `det -> rec` 流程。
 - `查找并点击` 在 OCR 模式下会先检测文本框，再识别每个文本框内容；命中后点击四点框的几何中心点。
 - `查找并点击` 在无障碍模式下要求“类名”和“文本/描述”至少填写一个；在 OCR 模式下要求“文本/描述”不能为空。
 - 当识别区域的 `Left / Top / Width / Height` 四个值都为 `0` 时，表示不限制区域，直接对整张截图搜索。
 
-当前内置的 OCR 资源位于：
-
-- `src/FlowBot.App/Resources/Raw/inference.onnx`：PP-OCRv6 small 识别模型
-- `src/FlowBot.App/Resources/Raw/inference.yml`：识别模型字符配置
-- `src/FlowBot.App/Resources/Raw/det_inference.onnx`：PP-OCRv6 small 检测模型
+当前 OCR 引擎使用 `Sdcb.SimdPaddleOCR 3.0.0`，small 模型由 `Sdcb.SimdPaddleOCR.Models.ChineseV6Small 1.0.0` 提供并嵌入应用程序集，不再依赖 ONNX Runtime 或单独的 ONNX 文件。
 
 ## 使用说明
 

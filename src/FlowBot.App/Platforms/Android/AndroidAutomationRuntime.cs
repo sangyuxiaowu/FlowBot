@@ -5,8 +5,8 @@ using Android.Graphics;
 using Android.Media;
 using Android.OS;
 using FlowBot.Core;
-using Microsoft.ML.OnnxRuntime;
-using Microsoft.ML.OnnxRuntime.Tensors;
+using Sdcb.SimdPaddleOCR;
+using Sdcb.SimdPaddleOCR.Models.ChineseV6Small;
 using Bitmap = Android.Graphics.Bitmap;
 using Color = Android.Graphics.Color;
 using Paint = Android.Graphics.Paint;
@@ -17,16 +17,6 @@ namespace FlowBot.App;
 
 public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRuntimeDiagnostics
 {
-    private const string PpOcrDetModelAssetName = "det_inference.onnx";
-    private const string PpOcrModelAssetName = "inference.onnx";
-    private const string PpOcrConfigAssetName = "inference.yml";
-    private const int PpOcrDetLimitSideLen = 960;
-    private const float PpOcrDetThreshold = 0.2f;
-    private const int PpOcrDetMinArea = 16;
-    private const float PpOcrDetUnclipRatio = 1.4f;
-    private const int PpOcrInputHeight = 48;
-    private const int PpOcrMaxInputWidth = 960;
-
     private static readonly Lazy<PpOcrDetector> PpOcrDetectorInstance = new(CreatePpOcrDetector);
     private static readonly Lazy<PpOcrRecognizer> PpOcrRecognizerInstance = new(CreatePpOcrRecognizer);
     private static readonly SemaphoreSlim OcrGate = new(1, 1);
@@ -80,15 +70,12 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
 
     private static PpOcrRecognizer CreatePpOcrRecognizer()
     {
-        var modelPath = CopyAssetToCache(PpOcrModelAssetName);
-        var characters = LoadPpOcrCharacters(PpOcrConfigAssetName);
-        return new PpOcrRecognizer(modelPath, characters);
+        return new PpOcrRecognizer();
     }
 
     private static PpOcrDetector CreatePpOcrDetector()
     {
-        var modelPath = CopyAssetToCache(PpOcrDetModelAssetName);
-        return new PpOcrDetector(modelPath);
+        return new PpOcrDetector();
     }
 
     public string RecognizeTextInImageRegion(string imagePath, ScreenRegion region, TextRecognitionMode recognitionMode, CancellationToken cancellationToken = default)
@@ -174,77 +161,6 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         {
             OcrGate.Release();
         }
-    }
-
-    private static string CopyAssetToCache(string assetName)
-    {
-        var context = Android.App.Application.Context;
-        var targetPath = System.IO.Path.Combine(context.CacheDir?.AbsolutePath ?? FileSystem.CacheDirectory, assetName);
-        using var input = context.Assets?.Open(assetName)
-            ?? throw new InvalidOperationException($"未找到 PP-OCRv6 资源：{assetName}。");
-        using var output = File.Create(targetPath);
-        input.CopyTo(output);
-        return targetPath;
-    }
-
-    private static IReadOnlyList<string> LoadPpOcrCharacters(string assetName)
-    {
-        var context = Android.App.Application.Context;
-        using var stream = context.Assets?.Open(assetName)
-            ?? throw new InvalidOperationException($"未找到 PP-OCRv6 配置资源：{assetName}。");
-        using var reader = new StreamReader(stream);
-        var lines = reader.ReadToEnd().Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries);
-        for (var index = 0; index < lines.Length; index++)
-        {
-            if (lines[index].Trim() != "character_dict:")
-            {
-                continue;
-            }
-
-            var baseIndent = lines[index].Length - lines[index].TrimStart().Length;
-            var characters = new List<string>();
-            for (var itemIndex = index + 1; itemIndex < lines.Length; itemIndex++)
-            {
-                var line = lines[itemIndex];
-                var trimmed = line.Trim();
-                var indent = line.Length - line.TrimStart().Length;
-                if (indent < baseIndent)
-                {
-                    break;
-                }
-
-                if (!trimmed.StartsWith("-", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                characters.Add(ParseYamlScalar(trimmed[1..]));
-            }
-
-            if (characters.Count > 0)
-            {
-                return characters;
-            }
-        }
-
-        throw new InvalidOperationException("PP-OCRv6 配置中没有找到 character_dict。");
-    }
-
-    private static string ParseYamlScalar(string value)
-    {
-        value = value.Trim();
-        if (value == "''''")
-        {
-            return "'";
-        }
-
-        if (value.Length >= 2
-            && ((value[0] == '\'' && value[^1] == '\'') || (value[0] == '"' && value[^1] == '"')))
-        {
-            return value[1..^1];
-        }
-
-        return value;
     }
 
     private static Bitmap CropBitmap(Bitmap source, ScreenRegion region)
@@ -502,37 +418,6 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
         }
     }
 
-    private static (InferenceSession Session, string Backend) CreateOcrSession(string modelPath)
-    {
-        if (OperatingSystem.IsAndroidVersionAtLeast(28))
-        {
-            using var nnapiOptions = CreateBaseSessionOptions();
-            try
-            {
-                nnapiOptions.AppendExecutionProvider_Nnapi(NnapiFlags.NNAPI_FLAG_USE_FP16);
-                return (new InferenceSession(modelPath, nnapiOptions), "NNAPI + FP16（实际设备分配未验证）");
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Trace.WriteLine($"PP-OCR NNAPI 初始化失败，回退 CPU：{ex}");
-                // Some devices expose NNAPI but reject parts of this OCR graph. Fall back to CPU.
-            }
-        }
-
-        using var cpuOptions = CreateBaseSessionOptions();
-        return (new InferenceSession(modelPath, cpuOptions), "CPU");
-    }
-
-    private static SessionOptions CreateBaseSessionOptions()
-    {
-        return new SessionOptions
-        {
-            GraphOptimizationLevel = GraphOptimizationLevel.ORT_ENABLE_ALL,
-            ExecutionMode = ExecutionMode.ORT_SEQUENTIAL,
-            IntraOpNumThreads = 2,
-            InterOpNumThreads = 1
-        };
-    }
 
     public Task SwipeAsync(int startX, int startY, int endX, int endY, int durationMilliseconds, CancellationToken cancellationToken)
     {
@@ -775,6 +660,130 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
     }
 
     private sealed class PpOcrRecognizer : IDisposable
+    {
+        private int[] _pixels = [];
+        private byte[] _bgr = [];
+
+        public string ExecutionBackend => "SimdPaddleOCR 3.0 / small（Auto CPU/Vulkan）";
+
+        public string Recognize(Bitmap bitmap, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var bgr = CopyBgr24(bitmap);
+            var result = SimdPaddleOcrInstance.Value.Recognizer.Recognize(
+                bgr,
+                bitmap.Width,
+                bitmap.Height,
+                bitmap.Width * 3,
+                ImagePixelFormat.Bgr24,
+                new PaddleOcrRunOptions());
+            cancellationToken.ThrowIfCancellationRequested();
+            return result.Text;
+        }
+
+        public void Dispose()
+        {
+        }
+
+        private byte[] CopyBgr24(Bitmap bitmap)
+        {
+            var width = bitmap.Width;
+            var height = bitmap.Height;
+            var pixelCount = width * height;
+            if (_pixels.Length < pixelCount)
+            {
+                _pixels = new int[pixelCount];
+            }
+            if (_bgr.Length < pixelCount * 3)
+            {
+                _bgr = new byte[pixelCount * 3];
+            }
+
+            bitmap.GetPixels(_pixels, 0, width, 0, 0, width, height);
+            for (var pixelIndex = 0; pixelIndex < pixelCount; pixelIndex++)
+            {
+                var pixel = _pixels[pixelIndex];
+                var offset = pixelIndex * 3;
+                _bgr[offset] = (byte)(pixel & 255);
+                _bgr[offset + 1] = (byte)((pixel >> 8) & 255);
+                _bgr[offset + 2] = (byte)((pixel >> 16) & 255);
+            }
+
+            return _bgr.AsSpan(0, pixelCount * 3).ToArray();
+        }
+    }
+
+    private sealed class PpOcrDetector : IDisposable
+    {
+        private int[] _pixels = [];
+        private byte[] _bgr = [];
+
+        public string ExecutionBackend => "SimdPaddleOCR 3.0 / small（Auto CPU/Vulkan）";
+
+        public IReadOnlyList<PointF[]> Detect(Bitmap bitmap, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var bgr = CopyBgr24(bitmap);
+            var result = SimdPaddleOcrInstance.Value.Detector.Detect(
+                bgr,
+                bitmap.Width,
+                bitmap.Height,
+                bitmap.Width * 3,
+                ImagePixelFormat.Bgr24);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            return result.Boxes
+                .Select(box => new[]
+                {
+                    new PointF(box.X1, box.Y1),
+                    new PointF(box.X2, box.Y2),
+                    new PointF(box.X3, box.Y3),
+                    new PointF(box.X4, box.Y4)
+                })
+                .ToList();
+        }
+
+        public void Dispose()
+        {
+        }
+
+        private byte[] CopyBgr24(Bitmap bitmap)
+        {
+            var width = bitmap.Width;
+            var height = bitmap.Height;
+            var pixelCount = width * height;
+            if (_pixels.Length < pixelCount)
+            {
+                _pixels = new int[pixelCount];
+            }
+            if (_bgr.Length < pixelCount * 3)
+            {
+                _bgr = new byte[pixelCount * 3];
+            }
+
+            bitmap.GetPixels(_pixels, 0, width, 0, 0, width, height);
+            for (var pixelIndex = 0; pixelIndex < pixelCount; pixelIndex++)
+            {
+                var pixel = _pixels[pixelIndex];
+                var offset = pixelIndex * 3;
+                _bgr[offset] = (byte)(pixel & 255);
+                _bgr[offset + 1] = (byte)((pixel >> 8) & 255);
+                _bgr[offset + 2] = (byte)((pixel >> 16) & 255);
+            }
+
+            return _bgr.AsSpan(0, pixelCount * 3).ToArray();
+        }
+    }
+
+    private static readonly Lazy<PaddleOcrAll> SimdPaddleOcrInstance = new(() =>
+        PaddleOcrAll.Load(ChineseV6SmallModels.Default, new PaddleOcrOptions
+        {
+            LineWorkerCount = 2,
+            DetIntraOpThreads = 2
+        }));
+
+#if false
+    private sealed class LegacyPpOcrRecognizer : IDisposable
     {
         private readonly InferenceSession _session;
         private readonly IReadOnlyList<string> _characters;
@@ -1223,4 +1232,5 @@ public sealed class AndroidAutomationRuntime : IAutomationRuntime, IAutomationRu
                 .ToArray();
         }
     }
+#endif
 }
