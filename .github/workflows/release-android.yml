@@ -1,0 +1,89 @@
+name: Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        id: dotnet
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Select .NET SDK
+        run: dotnet new globaljson --sdk-version ${{ steps.dotnet.outputs.dotnet-version }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: microsoft
+          java-version: '21'
+
+      - name: Install MAUI Android workload
+        run: dotnet workload install maui-android
+
+      - name: Prepare signing key
+        shell: pwsh
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+          ANDROID_STORE_PASS: ${{ secrets.ANDROID_STORE_PASS }}
+        run: |
+          foreach ($name in 'KEYSTORE_BASE64', 'ANDROID_KEYSTORE_ALIAS', 'ANDROID_KEY_PASS', 'ANDROID_STORE_PASS') {
+            if ([string]::IsNullOrWhiteSpace([Environment]::GetEnvironmentVariable($name))) {
+              throw "Missing required signing secret: $name"
+            }
+          }
+          [IO.File]::WriteAllBytes(
+            (Join-Path $env:RUNNER_TEMP 'flowbot.keystore'),
+            [Convert]::FromBase64String($env:KEYSTORE_BASE64)
+          )
+
+      - name: Build signed APK
+        shell: pwsh
+        env:
+          ANDROID_KEYSTORE_ALIAS: ${{ secrets.ANDROID_KEYSTORE_ALIAS }}
+          ANDROID_KEY_PASS: ${{ secrets.ANDROID_KEY_PASS }}
+          ANDROID_STORE_PASS: ${{ secrets.ANDROID_STORE_PASS }}
+        run: |
+          dotnet publish .\src\FlowBot.App\FlowBot.App.csproj -f net10.0-android -c Release `
+            -p:AndroidKeyStore=true `
+            "-p:AndroidSigningKeyStore=$env:RUNNER_TEMP\flowbot.keystore" `
+            "-p:AndroidSigningKeyAlias=$env:ANDROID_KEYSTORE_ALIAS" `
+            -p:AndroidSigningKeyPass=env:ANDROID_KEY_PASS `
+            -p:AndroidSigningStorePass=env:ANDROID_STORE_PASS `
+            -p:AndroidPackageFormat=apk
+
+      - name: Remove signing key
+        if: always()
+        shell: pwsh
+        run: |
+          $key = Join-Path $env:RUNNER_TEMP 'flowbot.keystore'
+          if (Test-Path $key) { Remove-Item -LiteralPath $key -Force }
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FlowBot-Android
+          path: src/FlowBot.App/bin/Release/net10.0-android/com.sangyuxiaowu.flowbot-Signed.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: src/FlowBot.App/bin/Release/net10.0-android/com.sangyuxiaowu.flowbot-Signed.apk
+          fail_on_unmatched_files: true
+          generate_release_notes: true
