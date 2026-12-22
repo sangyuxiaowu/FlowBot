@@ -43,6 +43,8 @@ FlowBot 是一个基于 **.NET MAUI / .NET 10** 的 Android 自动化编排工�
 
 ## 使用说明
 
+可在 [GitHub Releases](https://github.com/sangyuxiaowu/FlowBot/releases) 下载最新 APK。
+
 1. 安装并打开 FlowBot。
 2. 首页顶部如出现权限提示，按提示启用系统权限：
    - 无障碍服务：启用 **FlowBot Automation**，用于读取屏幕文字并执行点击 / 滑动。
